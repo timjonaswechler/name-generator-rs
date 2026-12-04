@@ -54,9 +54,16 @@ Sprachgenerierung verwendet werden. Der Ablauf setzt kein manuelles
 Zusammenstellen jeder Sprache voraus. Die konkrete technische Einbindung und
 der vollständige Parameterkatalog sind noch nicht festgelegt.
 
-- **Eingabe:** die Anatomie sowie bereits vorhandene Festlegungen und relevanter
-  Kontext aus dem übergeordneten System. Solche Festlegungen können durch andere
-  Entscheidungen oder Gegebenheiten vorgegeben sein.
+- **Einzige Pflichteingabe:** die vorgegebene Anatomie. Der Generator muss
+  selbst keine Anatomie annehmen oder erzeugen.
+- **Optionale sprachliche Beschreibung:** Sie darf vollständig fehlen, teilweise
+  ausgefüllt oder bereits vollständig sein. Es wird nicht vorab zugeordnet,
+  welche sprachlichen Eigenschaften das äußere System festlegen muss oder darf.
+- **Einheitliche Verarbeitung:** Ohne sprachliche Angaben erzeugt der Generator
+  das Profil selbst; teilweise vorhandene Angaben ergänzt er passend; eine
+  vollständige gültige Beschreibung prüft er, ohne weitere zufällige
+  Entwurfsentscheidungen treffen zu müssen. Diese Fälle sind keine vom Aufrufer
+  auszuwählenden Modi.
 - **Festgelegte Eigenschaften:** werden nicht erneut zufällig bestimmt oder
   stillschweigend überschrieben.
 - **Abgeleitete Einschränkungen:** Anatomie, Festlegungen und bereits getroffene
@@ -72,12 +79,18 @@ der vollständige Parameterkatalog sind noch nicht festgelegt.
 **Festlegungen begrenzen den Zufall; Zufall überschreibt keine Festlegungen.**
 Sie können ihrerseits keine anatomische Unmöglichkeit aufheben. Unvereinbare
 Vorgaben dürfen nicht durch eine ungültige Ausgabe oder unbemerkte Lockerung
-verdeckt werden. Welche Einschränkungen der Aufrufer liefert und welche das
-Projekt selbst ableitet, muss noch im Einzelnen beschrieben werden.
+verdeckt werden. Zu beschreiben sind die sprachlichen Eigenschaften und ihre
+Abhängigkeiten sowie das Ableiten und Ergänzen fehlender Information – nicht
+feste Zuständigkeiten zwischen dem Aufrufer und diesem Projekt.
 
 Weiche Präferenzen und gewichtete Zufallswahl bleiben mögliche Entwurfsmittel.
 Ihre konkrete Form und ihre Gewichte sind noch nicht beschlossen; eine manuelle
 Dreistufenauswahl pro Eigenschaft ist keine Voraussetzung des gewünschten Ablaufs.
+
+Der [M1-Vertrag](M1_VERTRAG.md) konkretisiert die Bedeutung fehlender und
+vorhandener Information, die Abhängigkeiten und die Laufzeit-Abnahmefälle.
+Sein Spezifikationsanteil ist abgeschlossen; ein funktionierender
+Vervollständigungs-Generator ist damit noch nicht implementiert.
 
 ## 2. Zwei verschiedene Entwurfsaufgaben
 
@@ -121,7 +134,7 @@ Die Bezeichnungen sind fachliche Platzhalter, keine beschlossenen Rust-Typen.
 
 | Baustein | Aufgabe und Abgrenzung |
 | --- | --- |
-| Entwurfsauftrag | Kontext und bereits festgelegte Eigenschaften des aufrufenden Systems von noch offenen Entscheidungen unterscheiden; getrennt vom fertigen Sprachprofil. |
+| Entwurfsauftrag | Vorgegebene Anatomie und eine optionale, beliebig weit ausgefüllte sprachliche Beschreibung; vorhandene Information erhalten und fehlende ergänzen. Getrennt vom fertigen validierten Sprachprofil. |
 | Physischer Laut | IPA-Darstellung, artikulatorische Merkmale und Produktionsanforderungen; unabhängig von einer bestimmten Sprache. |
 | Anatomisch bewerteter Lautraum | Mögliche, unmögliche und noch nicht unterstützte Fälle unterscheiden. Unbekanntes nicht stillschweigend als möglich behandeln. |
 | Sprachliches Phonem | Sprachlokale Identität und Organisation bedeutungsunterscheidender Kontraste; mit kanonischer und gegebenenfalls kontextabhängiger Aussprache. Nicht mit einer globalen `SoundId` gleichsetzen. |
@@ -301,12 +314,13 @@ späteren Entscheidung.
 ## 9. Nächste Besprechungsschritte
 
 Der [Eingabe- und Ausgaberahmen](#vereinbarter-rahmen) ist festgehalten. Darauf
-bauen die nächsten Entwurfsrunden auf:
+bauen die nächsten Entwurfsrunden auf. Der Verarbeitungsvertrag ist in
+[M1](M1_VERTRAG.md) spezifiziert; seine Laufzeitumsetzung bleibt ausstehend.
 
-1. **Entwurfsauftrag und Inventarmodell konkretisieren:** mitgelieferte
-   Festlegungen, daraus abgeleitete Einschränkungen und zufällig wählbare
-   Eigenschaften unterscheiden; anschließend sprachliche Identität, Kontraste,
-   Lautserien, Klassen und erlaubte Lücken festhalten.
+1. **Inventarmodell ausarbeiten (M2):** sprachliche Identität, Kontraste,
+   Lautserien, Klassen, erlaubte Lücken und ihre Abhängigkeiten konkretisieren.
+   Dabei den M1-Vertrag für beliebig unvollständige Eingaben einhalten, ohne
+   Zuständigkeiten für die Herkunft einzelner Angaben vorzuschreiben.
 2. **Ein kleines Regelset entwerfen:** Silbenformen, Klassenmuster,
    Sonorität, ausgewählte Übergänge und gegebenenfalls Harmonie beschreiben.
 3. **An Beispielen prüfen:** Kann der Entwurf erlaubte, unerlaubte und besondere

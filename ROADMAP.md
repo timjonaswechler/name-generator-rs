@@ -14,9 +14,9 @@ The present Rust library models and validates configurations, derives possible s
 
 ## Host-system contract and linguistic boundaries
 
-The eventual caller is a surrounding world-generation system. It supplies anatomy, relevant context, and decisions already established elsewhere. No manual configuration of every language property is required. An unspecified property is not automatically disabled: constraints may determine it, or the generator selects among the remaining valid alternatives. Random selection must not overwrite established decisions or bypass anatomical limits.
+The eventual caller always supplies anatomy. Linguistic information is entirely optional: the same completion operation must accept no linguistic description, a partial description, or a complete description. There is no prescribed allocation of linguistic decisions between the caller and this project. Missing properties are not automatically disabled: constraints may determine them, or the generator selects among the remaining valid alternatives. A complete valid description is checked without random redesign. Given information must not be overwritten or used to bypass anatomical limits.
 
-The first result is a validated language profile within the agreed sound-system scope, not a complete grammar. Later word generation reuses that profile rather than selecting a new language for every name. The exact request fields, context ownership, random-source interface, and selection weights remain open. The previously proposed generic inventory-configuration categories are not requirements.
+The first result is a validated language profile within the agreed sound-system scope, not a complete grammar. Later word generation reuses that profile rather than selecting a new language for every name. The completion/validation semantics are specified in the [M1 contract](M1_VERTRAG.md). Concrete linguistic property models, data encoding, random-source interface, and selection weights remain later design work. The previously proposed generic inventory-configuration categories are not requirements.
 
 These are design responsibilities, not claims that all corresponding layers already exist in Rust:
 
@@ -62,7 +62,7 @@ Search order, backtracking, stopping budgets, and failure diagnostics still need
 
 The production library derives bounded anatomical possibilities and validates manually supplied inventories and word forms. Its automatic language/profile and name generation remains planned. The separate [phonology experiment](prototypes/phonology/README.md), registered in its own [Cargo package](prototypes/phonology/Cargo.toml), already generates a limited set of experimental profiles and forms. It is archived as an experiment, not adopted as the production API, linguistic model, default rule set or proof of a completed milestone. Its parameter values and heuristic weights are not requirements.
 
-For this documentation-only handoff, the locked library and standalone experiment test suites and both formatting/Clippy checks passed. The commands and their scope are recorded below; no generator implementation changed. Regression evidence remains in [anatomy regressions](tests/anatomy_regressions.rs), [model contracts](tests/model_contracts.rs), [prosody contracts](tests/prosody_contracts.rs), [chart-reference fixtures](tests/ipa_chart_contracts.rs), and [diacritic cases](tests/diacritic_requirements.rs).
+At the recorded documentation handoff in commit 387a879, the locked library and standalone experiment test suites and both formatting/Clippy checks passed. The commands and their scope are recorded below; no generator implementation changed. Regression evidence remains in [anatomy regressions](tests/anatomy_regressions.rs), [model contracts](tests/model_contracts.rs), [prosody contracts](tests/prosody_contracts.rs), [chart-reference fixtures](tests/ipa_chart_contracts.rs), and [diacritic cases](tests/diacritic_requirements.rs).
 
 - [Active module exports](src/lib.rs) separate anatomy, phonology, syllables, language, and validation. The [registered example](examples/lang.rs) supplies human anatomy, manually selected catalogue sounds, and syllable settings, then prints a configuration summary and IPA for a manually supplied prosodic word form; it contains no random name-generation call.
 - [Cargo configuration](Cargo.toml) disables automatic example discovery and registers only `lang`. The other [example drafts](examples/) are proposals, not implemented library behavior, as also explained in the [README](README.md). Their placeholder generation methods are not evidence of a working generator.
@@ -97,21 +97,21 @@ For each checkpoint, **completion** describes future acceptance unless its curre
 
 **Open decisions:** coverage and audits for further derived/composite sounds, missing capability models, and empirical physiological validation. Broader coverage is not required merely to demonstrate a first bounded generator.
 
-### M1. Host request and dependent decision model
+### M1. Complete or validate a language description
 
-**Purpose and scope:** specify how established external facts and still-open linguistic decisions produce a sound-system design without manual configuration of every property.
+**Purpose and scope:** define one operation that accepts required anatomy and any degree of linguistic information, from none to a complete description. Do not prescribe which system must decide each linguistic property.
 
-**Inputs and dependencies:** M0's capabilities/assessments and the host's relevant context and established decisions.
+**Inputs and dependencies:** supplied anatomy and M0's capabilities/assessments. All linguistic information is optional and may be absent, partial, or complete within the agreed sound-system model. Generating or assuming anatomy is outside this operation.
 
-**Decisions and timing:** define what the host supplies and what this project derives. Separate missing information from explicitly fixed values. Resolve constraints before drawing dependent choices; select randomly only where alternatives remain. Specify how conflicts, unsupported cases, and unsuccessful searches are distinguished.
+**Decisions and timing:** validate supplied information, derive its consequences, and fill remaining gaps with compatible choices. Use random selection only where genuine alternatives remain. A complete valid description requires validation and derivation, not additional random design decisions. Preserve given values when revisiting generated choices.
 
-**Output:** an agreed request contract and prerequisite/consequence map, including provisional choices that may be revisited. Concrete Rust types are not prescribed.
+**Output:** the [completion/validation contract](M1_VERTRAG.md), including information semantics, invariants, a dependency model, diagnosis meanings, and runtime acceptance cases. No caller-selected empty/partial/complete mode or per-property ownership assignment is required. Concrete Rust types are not prescribed.
 
-**Current status and evidence:** planned for incomplete generation requests. The existing [LanguageDraft](src/language.rs) and [builder](src/language/builder.rs) validate a supplied configuration; they do not fill unknown decisions automatically.
+**Current status and evidence:** specification complete; runtime implementation remains planned. The M1 contract is the design deliverable, not proof of a functioning completion engine. The existing [LanguageDraft](src/language.rs) and [builder](src/language/builder.rs) validate a supplied configuration; they do not fill unknown decisions automatically.
 
-**Completion and acceptance cases:** an established tone prohibition survives generation; missing tone information remains open rather than becoming an implicit prohibition. A host demand incompatible with the anatomy produces a diagnostic, not a silently changed demand. A forced consequence is not presented as a free random choice. Preserve fixed inputs when revisiting generated choices.
+**Completion and acceptance cases:** the design exit is a consistent written contract and handoff covering required anatomy, absent/partial/complete linguistic information, preservation, dependencies, randomness and diagnoses. The runtime obligations remain unchanged: anatomy alone can produce a complete profile where the bounded model admits one; partial input is preserved and completed; complete valid input is accepted without random redesign. An explicit tone prohibition survives completion; absent tone information is not an implicit prohibition. Conflicting or anatomically unsupported information is diagnosed rather than overwritten. These and the distinguishing counterexamples are specified as C01–C13 in the M1 contract; they have not been executed against a production completion engine.
 
-**Open decisions:** which external facts and linguistic decisions can be supplied, context ownership, request representation, random-source interface, search/backtracking policy, and diagnostic structure. The earlier include/exclude/exact-inventory configuration proposal is not an agreed requirement.
+**Open decisions:** implementation details are handed to M2–M4: concrete phoneme/class and partial-collection models, rule-dependent inference/selection, data encoding, random-source interface, search policy and technical diagnostics. The contract no longer leaves preservation, missing-information semantics or diagnosis meanings undecided. The earlier include/exclude/exact-inventory configuration proposal remains unapproved.
 
 ### M2. Coherent phoneme inventory and language-specific classes
 
@@ -210,17 +210,19 @@ Before claiming usability, review representative output with an identified readi
 
 The working model remains the source of goals and open questions; this roadmap does not turn illustrative examples into defaults. The current API/schema intentionally has no external compatibility layer. Future Rust types, a universal rule language, request fields, inventory sizes, weights, tone/stress assignment and random-seed guarantees are not agreed.
 
-The next concrete design task is **M1**: identify what the host fixes, what this project derives, and what remains a genuine choice. Then work through a bounded set of contrast/inventory examples to specify M2. The main bottleneck is the missing linguistic decision/dependency model, not the number of available IPA symbols.
+M1's design contract is complete; its runtime obligations are not yet implemented. The next concrete design task is **M2**: specify phoneme/class data and dependent inventory choices under the M1 contract. Work through the physically possible pool, linguistic contrasts and class membership without allocating properties to external versus internal ownership or adopting the old prototype defaults. The main bottleneck is the missing linguistic decision/dependency model, not the number of available IPA symbols.
 
 Further derived IPA combinations require audited notation/features and bounded anatomical rules. Whether the existing [Lua data](languages/) becomes an integrated rule interface is still undecided. Human-language datasets can inform a justified sample and weighting method; no calibrated distribution or physiological validation is claimed.
 
 ## Documentation review
 
-This is a fixed-rubric review of the roadmap, not a language-naturalness benchmark. The functional reference is SPRACHMODELL.md at Git blob ef86b84a34f949546d51a15c2e548814acec4d6f. The original roadmap was blob ebd01bffaece2da9c94bfa99cd01917495be66ed at production-library commit 8ca535b.
+This is the historical record of the fixed-rubric review completed in commit 387a879, not a language-naturalness benchmark. That review used SPRACHMODELL.md at Git blob ef86b84a34f949546d51a15c2e548814acec4d6f. The original roadmap was blob ebd01bffaece2da9c94bfa99cd01917495be66ed at production-library commit 8ca535b.
+
+After that completed review, the user clarified the contract: anatomy is required, all linguistic information is optional, and the same operation must complete an empty/partial description or validate a complete one. The host contract, M1 and the next design task were updated accordingly. The subsequent M1 design contract was completed separately, with runtime implementation still planned. The historical scores below describe the earlier reviewed version; these updates do not extend that hillclimb run or claim a newly scored review.
 
 The approved limit is three revision rounds, with a stop after two consecutive non-improving rounds. Keep the criteria and reference fixed. Retain a revision only when it satisfies additional criteria without losing any already satisfied criterion. Stop successfully only when all criteria and document regression checks pass; a budget limit, plateau or missing prerequisite is a blocker, not success.
 
-| Fixed criterion | Baseline | Round 1 | Round 2 | Evidence in the final document |
+| Fixed criterion | Baseline | Round 1 | Round 2 | Evidence in the reviewed version |
 | --- | --- | --- | --- | --- |
 | R1: requirement fidelity and host contract | Not met | Met | Met | [Host contract](#host-system-contract-and-linguistic-boundaries), M1 |
 | R2: complete per-milestone specification | Not met | Not met | Met | [M0–M6](#milestones), each with all seven specification fields |
