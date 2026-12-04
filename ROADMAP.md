@@ -4,31 +4,69 @@
 
 Build an IPA-based constructed-language generator for worldbuilders and teams creating fictional worlds. Its first useful application is plausible names; the same linguistic foundation should later support vocabulary, word formation, and grammar. Names are the first application, not the final scope.
 
+The [working language model](SPRACHMODELL.md) is the functional reference. It distinguishes agreed goals, design proposals, and unresolved decisions. This roadmap turns that reference into delivery checkpoints; it does not approve an API, rule catalogue, or implementation task.
+
 Names should be generated from reusable linguistic rules, not lookup tables of premade names. A static catalogue of IPA sounds is compatible with this goal: it supplies sound data, not finished names.
 
 Humans will read, pronounce, and discuss the results. Practical pronunciation and consistent, readable spelling matter. IPA describes sounds; it does not guarantee that arbitrary sequences are easy to pronounce or sound natural.
 
 The present Rust library models and validates configurations, derives possible sounds within a bounded articulatory model, and validates supplied word forms with duration, stress, tone, IPA output, and separate spelling. Automatic inventory selection, syllable sampling, and name generation are not implemented.
 
-## Agreed boundaries and distinct responsibilities
+## Host-system contract and linguistic boundaries
 
-- **Sound foundation:** use IPA for now; defer fictional sounds beyond IPA.
-- **Race anatomy:** determines which sounds are physically possible within the model, not which language is spoken.
-- **Language inventory:** selects sounds from that possible set. The same anatomy can support multiple different languages.
-- **Phonotactics:** governs permitted sound combinations within syllables and across syllable boundaries.
-- **Prosody:** include segment duration, word stress, and syllable tone. Anatomy constrains capabilities; the language chooses which distinctions and rules to use.
-- **Spelling:** renders sounds and prosody consistently for human readers; it is separate from internal IPA and sound-combination rules. Leaving a prosodic feature unwritten must be an explicit choice.
-- **Reuse:** anatomy, inventories, and phonotactics must remain useful beyond names, rather than being buried inside a name-only generator.
+The eventual caller is a surrounding world-generation system. It supplies anatomy, relevant context, and decisions already established elsewhere. No manual configuration of every language property is required. An unspecified property is not automatically disabled: constraints may determine it, or the generator selects among the remaining valid alternatives. Random selection must not overwrite established decisions or bypass anatomical limits.
 
-The intended progression is: IPA catalogue and production requirements → anatomical possibilities → language inventory → syllables and phonotactics → words and names → broader language generation. Spelling is a separate presentation layer for generated sound sequences.
+The first result is a validated language profile within the agreed sound-system scope, not a complete grammar. Later word generation reuses that profile rather than selecting a new language for every name. The exact request fields, context ownership, random-source interface, and selection weights remain open. The previously proposed generic inventory-configuration categories are not requirements.
+
+These are design responsibilities, not claims that all corresponding layers already exist in Rust:
+
+- **Physical sounds and anatomy:** the IPA catalogue describes realizations and production requirements. Anatomy limits the available physical sounds within a bounded model; unsupported cases remain distinct from impossible ones. Fictional sounds beyond IPA are deferred.
+- **Phonemes and classes:** a language organizes contrasts, canonical realizations, and language-specific classes. A global `SoundId` is not a language-local phoneme identity. The same anatomy can support distinct inventories.
+- **Allophony:** contextual realizations do not automatically add phonemes. Every physical output must still be supported by anatomy, even if it is not an independent phoneme.
+- **Phonotactics and sonority:** permitted combinations, positions, and boundary conditions are language choices. Sonority concerns syllable organization, not pitch or selection of the entire inventory; exceptions and syllabic consonants must be expressible.
+- **Harmony:** class membership and domain are language-specific. A physically front vowel can be harmonically neutral; transparent and blocking behavior must not be inferred solely from physical position.
+- **Prosody:** duration, stress, and tone are separate from physical sound identity and from sonority. Language use cannot grant anatomy a missing capability.
+- **Spelling:** phonemic representation, contextual pronunciation, and practical romanization remain distinct. Unwritten prosodic distinctions require an explicit convention; a fictional native script is not required for initial names.
+
+Hard constraints, design preferences, pronunciation processes, and relative sampling frequencies have different meanings. Symmetric series can be preferred without becoming universal obligations. Their concrete implementation and empirical weighting are not settled.
+
+## Decision order and narrowing candidates
+
+The working hypothesis is progressive restriction, not independent random inclusion of every IPA symbol:
+
+```text
+declared IPA catalogue
+    -> anatomically assessed candidate pool
+    -> established decisions + dependent linguistic choices
+    -> selected phonemes and language-specific classes
+    <-> syllable, realization, and prosodic feasibility
+    -> validated language profile
+    -> later words and names, with separate pronunciation and spelling
+```
+
+This is not a proof that every intermediate set must only shrink. Physical realization sets and phonemic inventories are different objects. Later constraints may require revisiting a provisional choice; allophones may use physical sounds outside the contrastive inventory but inside the supported physical pool. No arbitrary percentage reduction or universal inventory size is prescribed.
+
+| Decision | Required information | Consequences and feedback |
+| --- | --- | --- |
+| Apply host-system decisions | Supplied anatomy and established linguistic facts | Preserve fixed values; distinguish missing information from an explicit exclusion. Identify conflicts rather than silently relaxing inputs. |
+| Select contrasts and series | Anatomical assessments and relevant existing decisions | Restrict inventory candidates coherently; choosing a contrast does not require every possible paired series to be complete. |
+| Set coarse prosodic requirements | Anatomical timing/pitch/stress support and host decisions | Establish requirements before freezing incompatible nucleus choices. In the current model, required tone needs a voiced nucleus component. |
+| Choose syllable and harmony rules | Provisional phonemes, classes, domains, and earlier requirements | Verify that patterns and class choices are realizable; revisit provisional selections if necessary without changing fixed inputs. |
+| License realizations and complete the profile | Phonemes, contexts, permitted durations, and assessed physical outputs | Check contextual outputs and written conventions before accepting a complete profile. |
+
+Search order, backtracking, stopping budgets, and failure diagnostics still need a design. A conflicting request, an unsupported model case, and an exhausted search are not equivalent evidence that no language is possible.
 
 ## Evidence and status conventions
 
-**Supported** means implemented with relevant local test evidence; **partial** means only part of a milestone exists; **planned** means it is not implemented in the active Rust path; **unverified** means evidence is insufficient. Model-refactor checks passed: `cargo test --locked --offline --all-targets`, `cargo clippy --locked --offline --all-targets -- -D warnings`, and the registered example. Regression and acceptance evidence is in [anatomy regressions](tests/anatomy_regressions.rs) and [model contracts](tests/model_contracts.rs), with [prosody contracts](tests/prosody_contracts.rs), [chart-reference fixtures](tests/ipa_chart_contracts.rs), and [diacritic requirement cases](tests/diacritic_requirements.rs). These checks establish software behavior, not complete IPA coverage or physiological accuracy.
+**Supported** means implemented with relevant local test evidence; **partial** means only part of a checkpoint exists; **planned** means not implemented in the production library; **unverified** means evidence is insufficient. Existing behavior and future acceptance criteria must remain distinct. Test results establish software behavior, not physiological accuracy, universal IPA completeness, naturalness or easy pronunciation.
 
-- [Active module exports](src/lib.rs) separate anatomy, phonology, syllables, language, and validation. The [registered example](examples/lang.rs) supplies human anatomy, manually chosen phonemes, and syllable settings, then prints a configuration summary and IPA for a manually supplied prosodic word form; it contains no random name-generation call.
+The production library derives bounded anatomical possibilities and validates manually supplied inventories and word forms. Its automatic language/profile and name generation remains planned. The separate [phonology experiment](prototypes/phonology/README.md), registered in its own [Cargo package](prototypes/phonology/Cargo.toml), already generates a limited set of experimental profiles and forms. It is archived as an experiment, not adopted as the production API, linguistic model, default rule set or proof of a completed milestone. Its parameter values and heuristic weights are not requirements.
+
+For this documentation-only handoff, the locked library and standalone experiment test suites and both formatting/Clippy checks passed. The commands and their scope are recorded below; no generator implementation changed. Regression evidence remains in [anatomy regressions](tests/anatomy_regressions.rs), [model contracts](tests/model_contracts.rs), [prosody contracts](tests/prosody_contracts.rs), [chart-reference fixtures](tests/ipa_chart_contracts.rs), and [diacritic cases](tests/diacritic_requirements.rs).
+
+- [Active module exports](src/lib.rs) separate anatomy, phonology, syllables, language, and validation. The [registered example](examples/lang.rs) supplies human anatomy, manually selected catalogue sounds, and syllable settings, then prints a configuration summary and IPA for a manually supplied prosodic word form; it contains no random name-generation call.
 - [Cargo configuration](Cargo.toml) disables automatic example discovery and registers only `lang`. The other [example drafts](examples/) are proposals, not implemented library behavior, as also explained in the [README](README.md). Their placeholder generation methods are not evidence of a working generator.
-- The [existing analysis](ANALYSE_UND_EMPFEHLUNGEN.md) is historical context. Its recommendations are not product requirements, and its old build/test results are not used as evidence for the current implementation. Its automatic-example-discovery failure report does not describe the current Cargo setting. Current compilation is covered by the model-refactor checks above.
+- The [existing analysis](ANALYSE_UND_EMPFEHLUNGEN.md) is historical context. Its recommendations are not product requirements, and its old build/test results are not used as evidence for the current implementation. Its automatic-example-discovery failure report does not describe the current Cargo setting. Current compilation is covered by the checks above.
 - [Lua helpers](languages/common.lua) and a [language profile](languages/german.lua) contain additional rules and spelling data. No loader or generation connection was found in the inspected active Rust modules. Their integration and runtime behavior remain unverified.
 
 ## Checked IPA coverage boundary
@@ -39,103 +77,168 @@ This is a declared base-chart scope, not a claim to enumerate every possible mod
 
 ## Milestones
 
-These are proposed delivery checkpoints for the agreed goals, not approved API designs or implementation tasks. Completion criteria and permitted/prohibited cases are future acceptance targets, not claims that the current code passes them. In patterns, `C` means a consonantal onset/coda slot and `V` means a nucleus slot, normally a vowel but also available to an explicitly syllabic consonant. A dot marks a syllable boundary.
+These are delivery checkpoints, not implementation authorization or an approved API. Runtime choices may cross checkpoint boundaries: coarse requirements must be known before dependent choices are frozen, while final validation happens after the relevant rules exist. Detailed implementation work needs separate agreement.
 
-### 1. IPA sound catalogue and production requirements
+For each checkpoint, **completion** describes future acceptance unless its current status explicitly says the capability already exists. In technical patterns, C is a margin-segment slot and V is a nucleus slot; an explicitly syllabic consonant can occupy V. Duration does not add another slot. A dot marks a syllable boundary.
 
-**Purpose / capability:** provide inspectable sound descriptions and the requirements needed to determine whether an anatomy can produce them.
+### M0. Assessed physical sound pool
 
-**Inputs → outputs:** a defined IPA coverage scope and articulatory descriptions → catalogue entries with IPA notation, consistent features, and production requirements. **Dependencies:** settle the coverage checklist, including how modifiers and combinations are counted.
+**Purpose and scope:** establish the bounded catalogue and anatomical possibilities from which a language can be designed.
 
-**Current status: supported for the declared base-chart scope; arbitrary derived combinations remain partial.** The [catalogue](src/phonology/catalog.rs) provides stable IDs, unique IPA notation, [readable descriptions](src/phonology/descriptions.rs), [vowels](src/phonology/vowels.rs), and [pulmonic](src/phonology/consonants/pulmonics.rs), [click](src/phonology/consonants/clicks.rs), [ejective](src/phonology/consonants/ejectives.rs), and [implosive](src/phonology/consonants/implosives.rs) entries. [Diacritics](src/phonology/diacritics.rs) are represented as typed properties, not an exhaustive list of sound combinations. The reference fixtures verify printed-symbol coverage and selected metadata corrections; additional derived entries are not an exhaustive phonetic audit.
+**Inputs and dependencies:** the declared IPA coverage, catalogue features and production requirements, and consistent anatomy. This is the foundation for M1–M4.
 
-**Completion criteria:** audit each entry against the declared coverage checklist; provide consistent notation, features, and production requirements for every included sound. Record omissions explicitly; do not call the catalogue complete while checklist items are missing.
+**Decisions and timing:** assess anatomy before a generator accepts physical realizations. Keep impossible and unsupported entries separate; neither can silently enter the confirmed candidate pool. Do not select language phonemes here.
 
-**Cases:** permit a `/p/` entry with compatible bilabial plosive features; make contradictory place/group combinations unrepresentable or reject them rather than silently treating them as another sound.
+**Output:** assessed catalogue entries and a supported physical candidate pool, with exclusions and support gaps distinguishable.
 
-### 2. Anatomical capabilities and automatic possible-sound determination
+**Current status and evidence:** supported within the declared base-chart/capability scope, not for arbitrary IPA combinations. See the [catalogue](src/phonology/catalog.rs), [descriptions](src/phonology/descriptions.rs), [anatomy evaluator](src/anatomy/production.rs), [anatomy regressions](tests/anatomy_regressions.rs), [chart fixtures](tests/ipa_chart_contracts.rs), and [diacritic cases](tests/diacritic_requirements.rs).
 
-**Purpose / capability:** let a user define a race's vocal anatomy and obtain the set of sounds it can physically produce within the model.
+**Completion and acceptance cases:** existing supported sounds have consistent notation, features and assessed requirements. A compatible reference anatomy can admit /p/; absent lips exclude it without invalidating unrelated capabilities. Contradictory anatomy is rejected. Unspecified contacts or unimplemented requirements are not reported as confirmed possible. Changing anatomy or catalogue invalidates dependent assessments.
 
-**Inputs → outputs:** a consistent anatomy plus milestone 1's catalogue and requirements → anatomically possible sounds, with exclusions distinguishable from unsupported or unknown requirements. **Dependencies:** milestone 1 and anatomical consistency checks.
+**Open decisions:** coverage and audits for further derived/composite sounds, missing capability models, and empirical physiological validation. Broader coverage is not required merely to demonstrate a first bounded generator.
 
-**Current status: supported within the declared capability model.** [Anatomy data](src/anatomy/speaker.rs), a [human preset](src/anatomy/builder.rs), and [consistency checks with separate warnings](src/anatomy/errors.rs) feed a [central evaluator](src/anatomy/production.rs). Manual validation and automatic derivation share requirements for trills, taps, affricate phases, laterals, double/epiglottal articulations, and modifiers. Dental contact can be specified independently of tooth shape. Unspecified contacts and non-charted combinations without a validated rule remain unresolved rather than silently possible. Timing, stress, and pitch capabilities are checked separately. Possible means the declared requirements are met, not that physiological feasibility has been empirically proven.
+### M1. Host request and dependent decision model
 
-**Completion criteria:** derive the possible set from the catalogue without requiring manual sound selection; check each supported sound's requirements; distinguish missing support from physical impossibility instead of accepting unknowns as possible. Reject internally inconsistent anatomy.
+**Purpose and scope:** specify how established external facts and still-open linguistic decisions produce a sound-system design without manual configuration of every property.
 
-**Cases:** permit `/p/` for an otherwise suitable human anatomy; exclude it when lips are absent. A sound with unimplemented requirements must not be reported as confirmed possible.
+**Inputs and dependencies:** M0's capabilities/assessments and the host's relevant context and established decisions.
 
-### 3. Language-specific sound inventories
+**Decisions and timing:** define what the host supplies and what this project derives. Separate missing information from explicitly fixed values. Resolve constraints before drawing dependent choices; select randomly only where alternatives remain. Specify how conflicts, unsupported cases, and unsuccessful searches are distinguished.
 
-**Purpose / capability:** create distinct languages for the same anatomy by selecting and organizing different subsets of possible sounds.
+**Output:** an agreed request contract and prerequisite/consequence map, including provisional choices that may be revisited. Concrete Rust types are not prescribed.
 
-**Inputs → outputs:** milestone 2's possible set and language-specific choices → a validated language inventory. **Dependencies:** milestones 1–2; this inventory is not identical to the anatomy's entire possible set.
+**Current status and evidence:** planned for incomplete generation requests. The existing [LanguageDraft](src/language.rs) and [builder](src/language/builder.rs) validate a supplied configuration; they do not fill unknown decisions automatically.
 
-**Current status: supported for manual selection.** A [language inventory](src/phonology/builder.rs) selects stable sound IDs from a matching possible set and rejects duplicates, unknown IDs, impossible sounds, and unsupported sounds. [LanguageDraft::build](src/language/builder.rs) validates anatomy, inventory, phonotactics, prosody, and optional spelling together and returns an immutable `LanguageProfile`. Editing or deserializing a draft requires rebuilding; automatic language-specific inventory selection remains planned.
+**Completion and acceptance cases:** an established tone prohibition survives generation; missing tone information remains open rather than becoming an implicit prohibition. A host demand incompatible with the anatomy produces a diagnostic, not a silently changed demand. A forced consequence is not presented as a free random choice. Preserve fixed inputs when revisiting generated choices.
 
-**Completion criteria:** demonstrate two distinct valid inventories under one anatomy; reject selections outside its possible set. Provide an accessible, fully validated language configuration; changing anatomy or other dependent settings must not leave incompatible selections accepted.
+**Open decisions:** which external facts and linguistic decisions can be supplied, context ownership, request representation, random-source interface, search/backtracking policy, and diagnostic structure. The earlier include/exclude/exact-inventory configuration proposal is not an agreed requirement.
 
-**Cases:** permit two human-compatible inventories, one using `/p, t, a, i, u/` and another `/m, n, a, i, u/`. Prohibit including `/p/` for a no-lips anatomy. Anatomical possibility does not require every language to include that sound.
+### M2. Coherent phoneme inventory and language-specific classes
 
-### 4. Syllables and phonotactics
+**Purpose and scope:** move from assessed physical possibilities to a selected, organized phonemic system rather than independently sampling IPA symbols.
 
-**Purpose / capability:** configure and generate syllables with a recognizable language-specific sound structure, rather than concatenate arbitrary IPA symbols.
+**Inputs and dependencies:** M0's supported pool, M1's established/derived decisions, and feasibility requirements from M3–M4 that must be considered before freezing the inventory.
 
-**Inputs → outputs:** a validated inventory, syllable patterns, and positional sound/cluster rules → validated syllable rules and legal syllable outputs. **Dependencies:** milestone 3 and consistent pattern interpretation.
+**Decisions and timing:** select contrasts and related series when their anatomical prerequisites are known. Check that the selected system can support required nuclei and prosodic uses. Assign language-local phoneme identities and classes; symmetry may be preferred but gaps are possible. Revisit provisional inventory choices if later feasibility checks fail, without relaxing fixed inputs.
 
-**Current status: partial.** [Syllable rules](src/syllables.rs), a [single pattern parser](src/syllables/patterns.rs), and [cross-validation](src/syllables/builder.rs) support forbidden/optional/required positions, weighted sound sequences, word-position restrictions, and explicit forbidden boundary pairs. Complex nuclei need at least one syllabic core; explicitly non-syllabic vowels can form glides in nuclei or margins. [Relative weights](src/weights.rs) reject negative and non-finite values; all-zero choice sets are rejected. Supplied word forms are checked, but no syllable sampler or general constraint solver is implemented.
+**Output:** a provisional phoneme inventory, canonical realization links, relevant class memberships, and unresolved dependencies. Physical sound identities remain distinct from language-specific phonemes.
 
-**Completion criteria:** demonstrate syllable generation obeying the selected inventory, patterns, and position rules. Reject malformed or unsatisfiable configurations rather than emit illegal syllables. Pattern validation and interpretation must agree; any configured selection weights need defined, checked semantics.
+**Current status and evidence:** [LanguageInventory](src/phonology/builder.rs) supports manual SoundId selection from matching anatomical assessments. A production generator and independent phoneme/class layer remain planned. The isolated experiment is exploratory evidence, not the approved solution.
 
-**Cases:** for a `CV`-only profile containing `/p, t, a, i, u/`, permit `/pa/`; prohibit `/pta/` and `/pat/`. Reject a pattern requiring unavailable sounds or clusters. A nucleus-less pattern such as `CCC` is invalid for this pattern model; syllabic consonants occupy a `V` nucleus slot rather than removing the nucleus.
+**Completion and acceptance cases:** the same anatomy supports different valid generated inventories. No selected physical realization bypasses M0. A contrast choice does not force every possible articulatory series to be complete. A front vowel may be assigned a neutral harmony class without changing its physical features. Automatic choices respect M1's established decisions.
 
-### 5. Multi-syllable words and usable names
+**Open decisions:** the linguistic decision set, selection rules and their justification, representation of contrasts, class definitions, intended inventory-size choices, and empirical weighting. No default inventory, mandatory vowel count, or prototype parameter is adopted by this checkpoint.
 
-**Purpose / capability:** generate new words and names that share a language's sound identity and can be read and discussed by people.
+### M3. Syllables and domain-aware phonotactics
 
-**Inputs → outputs:** milestone 4's syllable rules, word-position and cross-syllable constraints, and a spelling profile → valid multi-syllable sound sequences with consistent readable names. **Dependencies:** milestones 1–4, explicit boundary rules, and the separate spelling layer below.
+**Purpose and scope:** describe realizable syllables and their combinations using the selected phonemes and classes.
 
-**Current status: partial; automatic word/name generation is planned.** [LanguageProfile](src/language/builder.rs) validates supplied multi-syllable forms, including boundary, word-position, and prosody restrictions, and provides separate IPA and [spelling](src/orthography.rs) output. The [example](examples/lang.rs) validates a configuration and a manually supplied prosodic form, not a generated name. No random generation, practical pronunciation review, or naturalness assessment has been completed.
+**Inputs and dependencies:** M2's provisional inventory/classes, M1's fixed requirements, and relevant M4 prosodic/realization constraints.
 
-**Completion criteria:** produce names from rules without a premade-name table. Enforce coda–onset transitions across boundaries and word-initial/final restrictions before accepting output. Demonstrate permitted and prohibited boundary cases, consistent spelling, and handling of unsatisfiable rules without returning an invalid name. Review representative names with intended human users and record pronunciation difficulties; structural validity alone is not a naturalness guarantee.
+**Decisions and timing:** choose permitted/optional/required positions, nuclei, clusters, word-position restrictions, and boundary rules after the relevant classes are known. Define each constraint's representation level, domain, and exceptions. Harmony requires language-specific classes and a domain, not only adjacent-sound exclusions. Check realizability before accepting the rule set; feed incompatible choices back to M2.
 
-**Cases:** for a `CV`/`CVC` profile banning `/t.t/`, permit `/pa.ta/` but prohibit `/pat.ta/`, even though its individual syllables are legal. Do not use a word-initial-only cluster medially. A readable spelling must not hide an invalid underlying sequence.
+**Output:** a realizable phonotactic description with allowed/prohibited examples and explicit treatment of relevant boundaries and domains.
 
-#### Readable spelling is not IPA or phonotactics
+**Current status and evidence:** partial. [Position rules](src/syllables.rs), the [pattern parser](src/syllables/patterns.rs), and [validation](src/syllables/builder.rs) support explicit weighted sequences, position restrictions, syllabic cores, and forbidden boundary pairs. [Model contracts](tests/model_contracts.rs) cover these existing capabilities. Production class-based, sonority and harmony generation remain planned.
 
-Keep the internal sound sequence distinct from its written form. A spelling profile maps sounds to consistent written names, with enough pronunciation guidance for its intended readers. An illustrative profile could map `/ʃ/` to `sh`, so `/ʃa/` becomes `sha`; this is an example, not a universal or agreed spelling convention. Missing mappings must be reported, not silently dropped. Easier-looking text alone cannot make difficult sound sequences easy to pronounce; inventories and combination rules must address that separately.
+**Completion and acceptance cases:**
+- In an illustrative CV-only profile, accept /pa/ and reject /pta/ and /pat/. Reject a required pattern with no realizable choice.
+- An explicitly syllabic consonant can occupy the nucleus; a nucleus-free CCC pattern remains invalid in this pattern model.
+- A chosen strict sonority rule can distinguish /plan/ from one-syllable /lpan/. A profile explicitly permitting an /s/+stop pattern can admit a sequence such as German /skaːt/. This does not impose either policy universally.
+- Multiple syllables may have multiple sonority peaks; an open syllable need not fall after its nucleus. These are not rules about tone height.
+- For a deliberately specified front/back harmony system with transparent neutral vowels, front–neutral–front is valid and front–neutral–back is not. A neutral vowel does not reset that rule.
+- Word-initial-only patterns must not leak into medial positions; individually valid syllables do not bypass word-boundary constraints.
 
-#### Duration, stress, and tone
+**Open decisions:** class/pattern representation, sonority scale and equal-rank behavior, specific exceptions, harmony direction and domains, opaque vowels, compound boundaries, and which constraints are hard rules versus preferences.
 
-[Prosody rules](src/prosody.rs) are now part of the foundation, separate from catalogue sound identity:
+### M4. Realizations, prosody, spelling, and a complete profile
 
-- Segment duration supports unmarked, extra-short, half-long, and long values. A long vowel or consonant still occupies one sound slot.
-- Word stress supports no stress, fixed offsets from either edge, or lexical stress, with one primary stress and optional secondary stresses. Fixed rules reject too-short words rather than silently changing the rule.
-- Syllable tones support five relative pitch levels, contours, and upstep/downstep. Languages can forbid tones, make them optional, or require them. Toned nuclei need a voiced component in this model.
-- IPA retains these annotations. [Prosody spelling](src/prosody/spelling.rs) requires mappings or explicit omission; missing mappings are errors. The current formatter places stress before a syllable, duration after each segment, and tone letters after the syllable.
+**Purpose and scope:** complete a sound-system profile whose phonemes, surface realizations, prosody, and written conventions are compatible.
 
-[Acceptance cases](tests/prosody_contracts.rs) distinguish /ma/ from /maː/, initial from final stress, and level from contour tones. They reject forbidden annotations, missing required tones, unavailable anatomical capabilities, and silently discarded written distinctions. These are word-level modeling/validation capabilities, not a stress/tone generator or a full theory of prosody.
+**Inputs and dependencies:** M0's physical assessments, M1's established decisions, M2's phonemes/classes, and M3's syllable/domain rules.
 
-### 6. Broader language generation
+**Decisions and timing:** set coarse requirements early enough to constrain M2–M3. In the current model, a required tone needs a voiced nucleus component: this cannot first be discovered after an irreversible inventory choice. Finalize duration licensing, stress/tone use, contextual realization rules and their order, and spelling conventions when their contexts are available. Validate all outputs before completing the profile.
 
-**Purpose / capability:** extend the same foundation to vocabulary, word formation, and grammar rather than build a separate name-only system.
+**Output:** an immutable validated language description usable by M5, with phonemic representation, physical pronunciation and practical spelling kept distinct. This is not a complete grammar.
 
-**Inputs → outputs:** the reusable sound system and word-generation capabilities, plus later agreed language-level rules → vocabulary, word-formation, and grammatical outputs. **Dependencies:** milestones 1–5 for the existing foundation; each later subsystem needs its own scope before implementation.
+**Current status and evidence:** partial. [Prosody](src/prosody.rs) already models duration, fixed/lexical stress, tone contours and register shifts; [prosody contracts](tests/prosody_contracts.rs) test anatomy/rule validation. [LanguageProfile](src/language/builder.rs) validates supplied SoundId-based word forms and renders IPA and [spelling](src/orthography.rs). [Duration rules](src/prosody/rules.rs) currently distinguish vowels/consonants, not per-phoneme licensing. The production phoneme-to-allophone layer and automatic profile design remain planned.
 
-**Current status: planned.** The [active modules](src/lib.rs) and [language configuration](src/language.rs) provide no vocabulary, word-formation, or grammar generation API.
+**Completion and acceptance cases:**
+- A declared /n/ → [ŋ] rule before /k/ can change surface pronunciation without introducing a contrastive /ŋ/ phoneme. The surface [ŋ] must independently pass anatomical assessment.
+- An illustrative short-only vowel rejects long use even if another vowel permits it. A long segment still occupies one slot; this is not a claim that any particular vowel is universally short-only.
+- Reject unavailable stress/pitch/timing capabilities and forms too short for a specified fixed-stress offset; do not silently clamp the rule.
+- Distinguish required, optional and prohibited tones. Do not confuse their contours with sonority.
+- Romanization can retain the underlying phoneme despite its allophone. Missing mappings fail; deliberate omission of a prosodic distinction is explicit.
 
-**Completion criteria:** after defining those later scopes, demonstrate vocabulary, word-formation examples, and grammatical expressions reusing the existing language foundation. Detailed semantic, morphological, and grammatical requirements remain open, as does phrase-level prosody beyond the current word representation.
+**Open decisions:** per-phoneme/position duration representation, realization/prosody interaction and rule order, stress/tone assignment, and spelling conventions for the intended readers. A native script is optional later scope, not a prerequisite for names.
 
-**Cases:** permit later language systems to reuse the same inventory and sound-combination rules; prohibit treating name generation as project completion or bypassing that foundation with an unrelated sound engine. This does not preclude storing vocabulary once it is generated.
+### M5. Word forms and usable name candidates
 
-## Engineering choices and open decisions
+**Purpose and scope:** generate new forms sharing one language's identity, without a premade-name lookup table.
 
-Implemented engineering choices are distinct from the agreed product goals: explicit stable sound IDs, typed production requirements, a draft-to-validated-profile boundary, relative weights, separate spelling, and prosodic annotations on segments/syllables rather than duplicate catalogue entries. The public API and configuration schema changed intentionally; no compatibility layer is maintained. The following remain recommendations or questions:
+**Inputs and dependencies:** M4's validated profile, M3's constraints, and an agreed word-generation request. Length, frequency, uniqueness and failure policies are not fixed here.
 
-- The base-chart coverage checklist is tested. Further derived/composite sound profiles need their own audited notation/features and bounded capability rules; structural checks are not a general IPA parser or biological proof.
-- Recommend reproducible seeding or a caller-supplied random source for debugging and comparison; determinism and compatibility guarantees have not been agreed.
-- Manual inventory selection exists; decide how generated inventories and linguistic preferences should work. Anatomy-derived possibilities must remain separate from this choice.
-- Extend the initial forbidden-boundary-pair model as needed, and identify the target reading audience before evaluating name usability. Spelling conventions, pronunciation guidance, and handling of difficult sounds remain design choices.
-- Decide whether Lua becomes a supported configuration/rule interface or remains experimental. Its presence is not proof of integration.
+**Decisions and timing:** sample complete forms only after the profile's relevant choices are settled. Enforce word-position, boundary, harmony, realization and prosody rules before returning success. Reuse the same profile across outputs rather than redesigning the language for each word.
 
-Completion of this roadmap's documentation criteria does not prove that future generated languages will sound natural. Clarity and perceived linguistic plausibility require qualitative review; those judgments are subjective.
+**Output:** validated multi-syllable forms with separate phonemic/phonetic representation and practical spelling; names remain candidates rather than automatically meaningful cultural names.
+
+**Current status and evidence:** partial in the production library. [Word validation](src/language/builder.rs), [boundary cases](tests/model_contracts.rs) and separate rendering exist for supplied forms. The [registered example](examples/lang.rs) renders a manually supplied form, not a generated name. Automatic production sampling remains planned; the standalone experiment's generator is separate.
+
+**Completion and acceptance cases:** for a profile banning /t.t/, accept /pa.ta/ but reject /pat.ta/ even if each syllable is locally legal. Reject medial use of initial-only clusters and forms violating harmony or prosody. An incompatible request must not return an invalid fallback. Search exhaustion must not be reported as proof that no valid language exists. Generating additional words must not mutate the settled language profile.
+
+Before claiming usability, review representative output with an identified reading audience and record pronunciation difficulties separately from software correctness. Naturalness and ease are not established by passing structural tests.
+
+**Open decisions:** word/name length controls, sampling weights, search limits, collision policy, cultural naming conventions, pronunciation guidance, and practical evaluation methods.
+
+### M6. Scope later vocabulary, word formation, and grammar
+
+**Purpose and scope:** agree a bounded extension beyond names that reuses the sound-system foundation. This checkpoint defines later scope; it does not promise a complete grammar implementation.
+
+**Inputs and dependencies:** the reusable M4 profile and appropriate M5 form-generation capability, plus a separately agreed linguistic subsystem.
+
+**Decisions and timing:** decide the subsystem's meaning, word-formation and domain requirements before implementing it. Do not assume existing name candidates already provide vocabulary or grammar. Feed relevant new boundary requirements back into the linguistic model explicitly.
+
+**Output:** an extension brief identifying the selected subsystem, inputs/outputs, boundary requirements, and acceptance examples. Implementation milestones follow only after that scope and their execution are agreed.
+
+**Current status and evidence:** planned. The [active exports](src/lib.rs) and [language model](src/language.rs) provide no vocabulary or grammar generation API.
+
+**Completion and acceptance cases:** the extension brief identifies what is in/out of scope and traces its examples to M4–M5 or explicit new domain requirements. For an illustrative word-formation operation, accept a proposal that checks the new morpheme boundary against the language's rules; reject one that joins otherwise valid forms while bypassing boundary validation. These are scope-review examples, not an already selected morphology. Storing generated vocabulary is allowed.
+
+**Open decisions:** meanings, lexical relationships, morphology, syntax, language history and borrowing, and phrase-level prosody. No full language-history engine is required by the current name-generation scope.
+
+## Engineering choices and next decision
+
+The working model remains the source of goals and open questions; this roadmap does not turn illustrative examples into defaults. The current API/schema intentionally has no external compatibility layer. Future Rust types, a universal rule language, request fields, inventory sizes, weights, tone/stress assignment and random-seed guarantees are not agreed.
+
+The next concrete design task is **M1**: identify what the host fixes, what this project derives, and what remains a genuine choice. Then work through a bounded set of contrast/inventory examples to specify M2. The main bottleneck is the missing linguistic decision/dependency model, not the number of available IPA symbols.
+
+Further derived IPA combinations require audited notation/features and bounded anatomical rules. Whether the existing [Lua data](languages/) becomes an integrated rule interface is still undecided. Human-language datasets can inform a justified sample and weighting method; no calibrated distribution or physiological validation is claimed.
+
+## Documentation review
+
+This is a fixed-rubric review of the roadmap, not a language-naturalness benchmark. The functional reference is SPRACHMODELL.md at Git blob ef86b84a34f949546d51a15c2e548814acec4d6f. The original roadmap was blob ebd01bffaece2da9c94bfa99cd01917495be66ed at production-library commit 8ca535b.
+
+The approved limit is three revision rounds, with a stop after two consecutive non-improving rounds. Keep the criteria and reference fixed. Retain a revision only when it satisfies additional criteria without losing any already satisfied criterion. Stop successfully only when all criteria and document regression checks pass; a budget limit, plateau or missing prerequisite is a blocker, not success.
+
+| Fixed criterion | Baseline | Round 1 | Round 2 | Evidence in the final document |
+| --- | --- | --- | --- | --- |
+| R1: requirement fidelity and host contract | Not met | Met | Met | [Host contract](#host-system-contract-and-linguistic-boundaries), M1 |
+| R2: complete per-milestone specification | Not met | Not met | Met | [M0–M6](#milestones), each with all seven specification fields |
+| R3: decision prerequisites, effects and feedback | Not met | Met | Met | [Decision map](#decision-order-and-narrowing-candidates), M1–M4 |
+| R4: linguistic layers and rule meanings separated | Not met | Met | Met | [Boundaries](#host-system-contract-and-linguistic-boundaries), M2–M4 |
+| R5: required positive, negative and special cases | Not met | Not met | Met | Acceptance cases in M0–M5, including [M3](#m3-syllables-and-domain-aware-phonotactics) and [M4](#m4-realizations-prosody-spelling-and-a-complete-profile) |
+| R6: library, isolated experiment and plans distinguished | Not met | Not met | Met | [Status conventions](#evidence-and-status-conventions) and per-checkpoint status |
+| R7: English, readable structure and valid local references | Met | Met | Met | English review; local links/anchors, fences and whitespace checked |
+
+Round 1 addressed the missing contract/order model: the host contract, candidate-narrowing hypothesis and prerequisite/consequence table closed R1, R3 and R4. Round 2 addressed the remaining checkpoint-contract gap: explicit stage outputs, decision timing, acceptance cases and implementation boundaries closed R2, R5 and R6. No previously satisfied criterion regressed. The review therefore stopped after two rounds with all criteria met; the third round was not needed. Verdicts are documentation review judgments; local-link, anchor, fence and whitespace checks are mechanical checks, not linguistic evidence.
+
+The existing source was checked with the following commands. The library suite passed 58 tests; the standalone package passed 17 unit tests and 2 CLI tests. Both formatting and Clippy checks passed. These results concern unchanged code, not implementation of the proposed checkpoints.
+
+```sh
+cargo test --locked --all-targets
+cargo test --manifest-path prototypes/phonology/Cargo.toml --locked --target-dir target
+cargo fmt --all -- --check
+cargo fmt --manifest-path prototypes/phonology/Cargo.toml -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo clippy --manifest-path prototypes/phonology/Cargo.toml --locked --target-dir target --all-targets -- -D warnings
+```
