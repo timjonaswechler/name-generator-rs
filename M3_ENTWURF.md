@@ -1,19 +1,19 @@
 # M3 — Silben und bereichsbezogene Phonotaktik
 
-**Status: fachlicher Entwurf in Bearbeitung; keine neue Laufzeitimplementierung.**
+**Status: M3 im dokumentierten Umfang implementiert; begrenzte M4-Basis angebunden.**
 
 Dieser Entwurf bearbeitet [M3](ROADMAP.md#m3-syllables-and-domain-aware-phonotactics)
 unter dem [M1-Vertrag](M1_VERTRAG.md) und mit den vorläufigen Beziehungen aus
 [M2](M2_ENTWURF.md). Für M2 existiert inzwischen eine [Produktionsschicht](M2_API.md);
-ihre Integration mit diesen Regeln bleibt offen. Die hier ausdrücklich
-festgelegten Beispielinventare dienen weiterhin der Modellbesprechung und
-werden nicht zu Generatorvorgaben.
+sie ist jetzt mit den nach ausdrücklicher Freigabe umgesetzten M3-Regeln
+verbunden. Die hier festgelegten Beispielinventare bleiben Testkonfigurationen
+und werden nicht zu Generatorvorgaben.
 
-Die folgenden Datenbeziehungen und Regelbedeutungen sind **Arbeitsvorschläge**.
-Sie sind keine freigegebene Rust-API oder universelle Regelsprache. Anatomie
-bleibt die einzige Pflichteingabe der späteren Profilvervollständigung; die hier
-beschriebenen Strukturen sind mögliche Ergebnisbestandteile, keine zusätzlichen
-vom Aufrufer auszufüllenden Pflichtfelder.
+Die konkrete Rust-API, Vervollständigungspolitik und Grenzen beschreibt
+[M3_API.md](M3_API.md). Dieses Dokument erklärt den fachlichen Rahmen und die
+Beispiele, keine universelle Regelsprache. Anatomie bleibt die einzige
+Pflichteingabe; die beschriebenen Strukturen sind Ergebnisbestandteile, keine
+zusätzlich vom Aufrufer auszufüllenden Pflichtfelder.
 
 ## 1. Struktur und Darstellungsebene
 
@@ -34,8 +34,8 @@ Positionen zählen die in dieser Ebene definierten Einheiten, keine
 Unicode-Codepunkte. Eine Affrikate kann als ein Phonem definiert sein, eine
 ähnlich geschriebene Folge als zwei. Dauer vervielfacht keine Musterposition.
 Der bisherige Wortvalidator zählt dagegen seine konkreten `Segment`-Einträge
-mit `SoundId`. Die separate M2-Phonemebene ist inzwischen vorhanden; ihre
-Anbindung an phonemische Wortformen ist eine noch offene M3-Aufgabe.
+mit `SoundId`. Daneben existieren jetzt die M2-Phonemebene und daran gebundene
+M3-Wortformen mit sprachqualifizierten Referenzen.
 
 Ein Kern ist nicht gleichbedeutend mit „ein beliebiges Zeichen aus einer
 Vokalliste“. Seine Besetzung muss sprachlich zugelassen und in M4 passend
@@ -187,8 +187,9 @@ automatisch aus der physischen Vorder-/Hinterzungenlage abgeleitet.
 ## 4. Unabhängig festgelegte Prüffälle
 
 Die Soll-Ergebnisse sind aus den erklärten Regeln von Hand abgeleitet.
-Die Fälle sind **spezifiziert, nicht als neue Laufzeittests implementiert oder
-ausgeführt**. Sie belegen keine Natürlichkeit oder leichte Aussprache.
+Die M3-Anteile sind inzwischen durch [28 Vertragsprüfungen](tests/phonotactics_contracts.rs)
+umgesetzt und ausgeführt. Die M4-Anforderungen sind weiterhin separat zu
+bestätigen. Softwareprüfungen belegen keine Natürlichkeit oder leichte Aussprache.
 
 | Fall | Eingabe und Soll-Ergebnis | Abgefangener Fehlansatz |
 | --- | --- | --- |
@@ -212,7 +213,8 @@ oder allgemeine Generierungsgrenze.
 
 ## 5. Vervollständigung und Rückkopplung
 
-Der vorgeschlagene fachliche Ablauf ist kein festgelegter Suchalgorithmus:
+Der fachliche Ablauf ist unten erklärt; die konkrete endliche Suche und
+Rückkopplung sind in [M3_API.md](M3_API.md) dokumentiert:
 
 1. Vorhandene Rollen-, Klassen- und Bereichsangaben aus M1–M2 übernehmen.
    Fehlende Harmonie- oder Randinformation bleibt offen, statt stillschweigend
@@ -240,9 +242,16 @@ Ausnahmen, erlaubte/verbotene Beispiele und verbleibende M2/M4-Abhängigkeiten.
 Kein vollständiges Sprachprofil behaupten, solange diese Abhängigkeiten offen
 sind. Eine Präferenz oder ein hohes Auswahlgewicht kann keinen Verstoß heilen.
 
-## 6. Vorhandene Unterstützung und offene Entscheidungen
+## 6. Produktionsumsetzung und offene Erweiterungen
 
-Am Quellstand zu Commit `0ccad64` wurden folgende bestehende Bausteine gelesen:
+Die neue [M3-Schicht](src/phonotactics.rs) ergänzt und prüft klassenbasierte
+Regeln. [Wortprüfung](src/phonotactics/validate.rs),
+[Wortzeugen-/Silbifizierungssuche](src/phonotactics/search.rs) und
+[Vervollständigung mit M2-Rückkopplung](src/phonotactics/complete.rs) erhalten
+ursprüngliche Fakten, statt erzeugte Entscheidungen versehentlich festzuschreiben.
+
+Vor dieser Umsetzung wurden am Quellstand `0ccad64` folgende ältere Bausteine
+als Grundlage gelesen; sie bleiben als SoundId-basierter Pfad separat:
 
 - [Silbenstrukturen](src/syllables.rs) speichern konkrete SoundId-basierte
   Sequenzen, Rollenpräsenz, Wortpositionsangaben und Grenzpaare.
@@ -256,18 +265,20 @@ Am Quellstand zu Commit `0ccad64` wurden folgende bestehende Bausteine gelesen:
 - [Bestehende Modelltests](tests/model_contracts.rs) enthalten unter anderem
   CV-/Grenzfälle, wortinitiale Sequenzen, Codepunktabgrenzung und ein mit
   `Syllabic`-Merkmal als Kern zugelassenes Konsonantensegment. Sie implementieren
-  nicht die neuen M3-Prüffälle. In diesem dokumentationsbezogenen Schritt wurden
-  keine Rust-Tests neu ausgeführt.
+  nicht die neuen M3-Prüffälle; diese liegen gesondert in
+  [phonotactics_contracts.rs](tests/phonotactics_contracts.rs).
 
-Noch festzulegen sind die konkrete Kodierung von Klassenmustern und Regelbezügen,
-der Umgang mit mehrteiligen Kernen und alternativen Silbifizierungen, die
-Auswahl sprachspezifischer Sonoritätsprofile sowie weitergehende Harmonieformen
-und Grenzen. F legt nur seine eigenen Fälle fest, keine Standards für alle
-Sprachen. Das Produktions-Suchverfahren und seine Gewichte bleiben offen.
+Klassenmuster, explizite Formen, Sonoritäts-/Plateauprüfung, gezielte Ausnahmen,
+transparente Harmonie und alternative Silbifizierungen sind im begrenzten Modell
+implementiert. Offen bleiben etwa opake Harmonie, Kompositagrenzen, komplexere
+Analysen und empirisch begründete Auswahlhäufigkeiten. F setzt keine Standards
+für alle Sprachen.
 
-M3 ist damit begonnen, aber nicht als vollständig implementiert oder fachlich
-abschließend entschieden markiert. Die Integration mit M2 und Abstimmung mit M4
-bleibt nötig, bevor ein weiterer Prototyp oder die Integration vereinbart wird.
+Die [M4-Basis](M4_API.md) verbindet inzwischen Kontextaussprache, spracheigene
+Dauer, Prosodie und Schreibung mit diesen Strukturen und prüft das Profil
+gemeinsam. M3-Wortzeugen allein bleiben vorläufig; erst M4 liefert vollständig
+realisierte Wörter. Prozesskaskaden und umfassendere linguistische Analysen
+bleiben außerhalb dieser Basis.
 
 ## 7. Quellen und Reichweite
 

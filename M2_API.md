@@ -6,9 +6,10 @@ partielle Angaben ergänzen und vollständige M2-Beschreibungen prüfen. Es gibt
 keinen vom Aufrufer auszuwählenden Leer-/Teil-/Vollständig-Modus.
 
 Das Ergebnis `PhonemeInventory` ist **kein vollständiges `LanguageProfile`**.
-Klassenbasierte Wortprüfung, Ausspracheprozesse und Prosodie-/Schreibkonventionen
-werden erst mit M3/M4 integriert. Der bestehende SoundId-basierte Wortvalidator
-bleibt unverändert; das alte isolierte Experiment wird nicht übernommen.
+Die klassenbasierte phonemische Wortprüfung und Rückkopplung sind inzwischen
+in [M3](M3_API.md) integriert. Kontextrealisierung, Prosodie, Schreibung und
+Profilabschluss sind im begrenzten Umfang von [M4](M4_API.md) angebunden. Der bestehende SoundId-basierte Wortvalidator bleibt separat;
+das alte isolierte Experiment wird nicht übernommen.
 
 ## Einstieg
 
@@ -124,6 +125,19 @@ Gleiche kanonische Realisierungen verschiedener Phoneme werden nicht automatisch
 zusammengelegt; eine `SharedCanonical`-Abhängigkeit hält die noch nötige Prüfung
 der sprachlichen Unterscheidung in M4 sichtbar.
 
+M3 kann zusätzlich `InventoryRequirement::Phoneme` zur Erhaltung benannter
+Einheiten und `Realizes` für eine konkrete Rolle verwenden. `realization_support`
+unterscheidet verfügbare, noch ungeklärte und unter abgeschlossenen Beschreibungen
+nicht verfügbare Rollen. Es liefert keine fehlende M4-Kontextregel nach.
+`anatomy()` gibt die unveränderte Anatomie lesend zurück; `has_open_choices()`
+hält offene ursprüngliche M2-Entscheidungen von bereits bekannten Vorgaben getrennt.
+
+M4 kann mit `InventoryRequirement::Timing` gröber eine erlaubte Dauer begrenzen;
+konkreter Träger und Kontext werden erst in M4 geprüft. `catalog()` und
+`requirements()` sind lesende Zugriffe. `input_facts()` erhält den ursprünglichen
+Entwurf; `reconsideration_draft()` ergänzt daraus nur stabile Referenz- und
+Klassenschemata, statt alle erzeugten Zuordnungen einzufrieren.
+
 ## Ergebnisse und Diagnosen
 
 Das unveränderliche Ergebnis enthält Phoneme, Wertebereiche, Kontraste,
@@ -153,5 +167,6 @@ kontrollierte Inventaralternativen, vollständige Daten ohne Zufallsaufruf,
 fehlende/ausdrücklich leere Information, Teilinventarkontraste und Lücken,
 Allophonkandidaten, neutrale Klassen, Anatomie und Dauer, begrenzte Suche versus
 endliche Nichterfüllbarkeit sowie Rücknahme ausschließlich erzeugter Entscheidungen.
-Kontextuelle Allophonie, Harmonieausführung und vollständige Wortprofile werden
-damit nicht als implementiert oder getestet ausgegeben.
+Die Harmonieausführung wird separat durch M3 geprüft. Kontextuelle Allophonie
+und vollständige Wortprofile werden durch die eigene [M4-Suite](tests/profile_contracts.rs)
+geprüft; die M2-Suite allein belegt sie nicht.

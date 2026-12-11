@@ -32,7 +32,8 @@ macro_rules! local_id {
 local_id!(PhonologyId, PhonemeId, FeatureId, ContrastId, ClassId);
 
 /// A reference is qualified by its language context, never by a catalogue sound.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PhonemeRef {
     pub phonology: PhonologyId,
     pub phoneme: PhonemeId,
@@ -40,6 +41,7 @@ pub struct PhonemeRef {
 
 /// A physical description, not a phoneme or an executable contextual process.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Realization {
     pub segments: Vec<Segment>,
 }
@@ -58,12 +60,14 @@ pub enum FeatureValue {
     NotApplicable,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FeatureDefinition {
     pub values: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[serde(deny_unknown_fields)]
 pub struct PhonemeDraft {
     pub canonical: Option<Realization>,
     /// None leaves further realizations to M4; Some([]) means canonical only.
@@ -72,6 +76,7 @@ pub struct PhonemeDraft {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ContrastDraft {
     pub feature: FeatureId,
     /// Missing scope is completed from participating feature assignments.
@@ -126,6 +131,7 @@ pub enum ClassDefinition {
 }
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[serde(deny_unknown_fields)]
 pub struct ClassDraft {
     pub definition: Option<ClassDefinition>,
     /// Individual known memberships; absent keys remain unknown.
@@ -134,14 +140,83 @@ pub struct ClassDraft {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InventoryRequirement {
+    /// A named phoneme referenced by a later layer must survive reconsideration.
+    Phoneme(PhonemeId),
     Nucleus,
     VoicedNucleus,
     NonEmptyClass(ClassId),
+    Realizes {
+        phoneme: PhonemeId,
+        role: RealizationRole,
+    },
+    /// Coarse M4 feedback; exact carrier/context licensing remains in M4.
+    Timing {
+        phoneme: PhonemeId,
+        allowed: BTreeSet<Duration>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum RealizationRole {
+    Margin,
+    Nucleus,
+    Core,
+    VoicedCore,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RealizationSupport {
+    Available,
+    Unresolved,
+    Unavailable,
+}
+
+pub(super) fn role_support(
+    canonical: Option<&Realization>,
+    additional: Option<&[Realization]>,
+    role: RealizationRole,
+    catalog: &SoundCatalog,
+) -> RealizationSupport {
+    let matches = |r: &Realization| {
+        let sounds: Vec<_> = r
+            .segments
+            .iter()
+            .filter_map(|s| catalog.get(&s.sound))
+            .collect();
+        if sounds.is_empty() || sounds.len() != r.segments.len() {
+            return false;
+        }
+        let nucleus = sounds
+            .iter()
+            .all(|s| !s.is_consonant() || s.can_be_nucleus());
+        match role {
+            RealizationRole::Margin => sounds.iter().all(|s| s.can_be_margin()),
+            RealizationRole::Nucleus => nucleus,
+            RealizationRole::Core => nucleus && sounds.iter().any(|s| s.can_be_nucleus()),
+            RealizationRole::VoicedCore => {
+                nucleus
+                    && sounds.iter().any(|s| {
+                        s.can_be_nucleus()
+                            && match s.features() {
+                                SoundFeatures::Consonant(f) => f.voicing == Voicing::Voiced,
+                                SoundFeatures::Vowel(f) => f.voicing == Voicing::Voiced,
+                            }
+                    })
+            }
+        }
+    };
+    if canonical.is_some_and(matches) || additional.is_some_and(|rs| rs.iter().any(matches)) {
+        RealizationSupport::Available
+    } else if canonical.is_none() || additional.is_none() {
+        RealizationSupport::Unresolved
+    } else {
+        RealizationSupport::Unavailable
+    }
 }
 
 /// Linguistic facts may be absent, nested-partial, or complete. No operation mode.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[serde(deny_unknown_fields)]
 pub struct PhonologyDraft {
     pub id: Option<PhonologyId>,
     /// Known records, not an implicitly closed inventory.
@@ -224,6 +299,10 @@ pub enum InventoryDependency {
     Orthography,
     Nucleus,
     VoicedNucleus,
+    Realization {
+        phoneme: PhonemeId,
+        role: RealizationRole,
+    },
     /// Shared canonical outputs neither prove identity nor a realizable contrast.
     SharedCanonical {
         left: PhonemeId,
@@ -293,6 +372,9 @@ impl PhonemeInventory {
     pub fn dependencies(&self) -> &[InventoryDependency] {
         &self.dependencies
     }
+    pub fn requirements(&self) -> &[InventoryRequirement] {
+        &self.requirements
+    }
     pub fn physical_pool(&self) -> &PossibleSoundSet {
         &self.possible
     }
@@ -307,20 +389,53 @@ impl PhonemeInventory {
             .then(|| self.phonemes.get(&reference.phoneme))
             .flatten()
     }
+    pub fn anatomy(&self) -> &SpeakerAnatomy {
+        &self.anatomy
+    }
+    pub fn catalog(&self) -> &SoundCatalog {
+        &self.catalog
+    }
+    pub fn input_facts(&self) -> &PhonologyDraft {
+        &self.source
+    }
+    pub fn realization_support(
+        &self,
+        id: &PhonemeId,
+        role: RealizationRole,
+    ) -> Option<RealizationSupport> {
+        let p = self.phonemes.get(id)?;
+        Some(role_support(
+            Some(&p.canonical),
+            p.additional_realizations.as_deref(),
+            role,
+            &self.catalog,
+        ))
+    }
+    /// Whether linguistic choices, rather than only M4 realization work, were open.
+    pub fn has_open_choices(&self) -> bool {
+        let d = &self.source;
+        d.phoneme_ids.as_ref().is_none_or(|ids| {
+            ids.iter().any(|id| {
+                d.phonemes.get(id).is_none_or(|p| {
+                    p.canonical.is_none() || d.features.keys().any(|f| !p.features.contains_key(f))
+                })
+            })
+        }) || d
+            .classes
+            .as_ref()
+            .is_none_or(|cs| cs.values().any(|c| c.definition.is_none()))
+            || d.contrasts
+                .as_ref()
+                .is_none_or(|cs| cs.values().any(|c| c.members.is_none()))
+    }
     pub fn canonical_sound(&self, id: &PhonemeId) -> Option<&SoundDefinition> {
         let canonical = &self.phonemes.get(id)?.canonical;
         (canonical.segments.len() == 1)
             .then(|| self.catalog.get(&canonical.segments[0].sound))
             .flatten()
     }
-    /// Revisit generated choices using the retained original facts, not a frozen
-    /// copy of the last result. Added constraints cannot relax supplied facts.
-    pub fn reconsider_with_rng<R: Rng + ?Sized>(
-        &self,
-        requirements: impl IntoIterator<Item = InventoryRequirement>,
-        rng: &mut R,
-        options: CompletionOptions,
-    ) -> Result<Self, PhonologyError> {
+    /// Original facts plus stable reference/class schemas, not completed assignments.
+    pub fn reconsideration_draft(&self) -> PhonologyDraft {
         let mut draft = self.source.clone();
         draft.id = Some(self.id.clone());
         if draft.classes.is_none() {
@@ -343,6 +458,17 @@ impl PhonemeInventory {
                     .collect(),
             );
         }
+        draft
+    }
+    /// Revisit generated choices using the retained original facts, not a frozen
+    /// copy of the last result. Added constraints cannot relax supplied facts.
+    pub fn reconsider_with_rng<R: Rng + ?Sized>(
+        &self,
+        requirements: impl IntoIterator<Item = InventoryRequirement>,
+        rng: &mut R,
+        options: CompletionOptions,
+    ) -> Result<Self, PhonologyError> {
+        let mut draft = self.reconsideration_draft();
         for requirement in requirements {
             if !draft.requirements.contains(&requirement) {
                 draft.requirements.push(requirement);

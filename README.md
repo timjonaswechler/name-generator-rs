@@ -24,6 +24,22 @@ cargo run --locked --example phonology
 
 Sie trennt Phoneme, physische Realisierungen, Kontraste und Klassen. Das Ergebnis ist noch kein vollständiges Sprachprofil oder Namensgenerator. Verwendung, Eingabesemantik und Grenzen stehen in [M2_API.md](M2_API.md).
 
+Die **M3-Schicht** ergänzt und prüft darauf aufbauend Silbenregeln, Sonorität, Grenzbedingungen und bereichsbezogene Harmonie. Sie liefert einen strukturierten Wortzeugen und kann fehlende Silbengrenzen bestimmen:
+
+```sh
+cargo run --locked --example phonotactics
+```
+
+[M3_API.md](M3_API.md) beschreibt Regeln, Rückkopplung zu M2 und noch offene M4-Abhängigkeiten. Das ist noch kein zufälliger Wort-/Namenssampler oder vollständiges Sprachprofil.
+
+Die **M4-Schicht** vervollständigt daraus ein gemeinsam geprüftes Profil und setzt phonemische Wörter in Aussprache, Prosodie und Schreibung um:
+
+```sh
+cargo run --locked --example profile
+```
+
+Das Beispiel zeigt Anatomie-only-Vervollständigung und anschließend `/ˈpaːn.ka/` → `[ˈpaːŋ.ka]` → `paanka` für ein ausdrücklich vorgegebenes Regelset. API, Informationssemantik, Auswahlpolitik und Grenzen stehen in [M4_API.md](M4_API.md). Wort-/Namenssampling bleibt M5; automatische Schreibung ist noch kein Lesbarkeitsnachweis.
+
 ## Beispiele und Entwürfe
 
-`examples/lang.rs` und `examples/phonology.rs` sind die ausdrücklich registrierten Cargo-Beispiele. Die übrigen Dateien in `examples/` sind übernommene Architekturentwürfe, keine eigenständig kompilierbaren Programme. Deshalb bleibt die automatische Beispielerkennung in `Cargo.toml` deaktiviert.
+`examples/lang.rs`, `examples/phonology.rs`, `examples/phonotactics.rs` und `examples/profile.rs` sind die ausdrücklich registrierten Cargo-Beispiele. Die übrigen Dateien in `examples/` sind übernommene Architekturentwürfe, keine eigenständig kompilierbaren Programme. Deshalb bleibt die automatische Beispielerkennung in `Cargo.toml` deaktiviert.

@@ -62,6 +62,16 @@ fn referenced(d: &PhonologyDraft) -> BTreeSet<PhonemeId> {
             ids.extend(m.iter().cloned());
         }
     }
+    for req in &d.requirements {
+        match req {
+            InventoryRequirement::Realizes { phoneme, .. }
+            | InventoryRequirement::Timing { phoneme, .. }
+            | InventoryRequirement::Phoneme(phoneme) => {
+                ids.insert(phoneme.clone());
+            }
+            _ => (),
+        }
+    }
     ids
 }
 
@@ -272,6 +282,38 @@ fn constraint_error(
                     "closed realizations contain no voiced syllabic core",
                 ))
             }
+            InventoryRequirement::Timing { phoneme, allowed } => {
+                let p = &d.phonemes[phoneme];
+                if allowed.is_empty()
+                    || (p.canonical.is_some()
+                        && p.additional_realizations.is_some()
+                        && !p
+                            .canonical
+                            .iter()
+                            .chain(p.additional_realizations.iter().flatten())
+                            .any(|r| r.segments.iter().any(|s| allowed.contains(&s.duration))))
+                {
+                    return Some(conflict(
+                        format!("requirements.timing.{phoneme}"),
+                        "closed realizations contain no licensed duration",
+                    ));
+                }
+            }
+            InventoryRequirement::Realizes { phoneme, role } => {
+                let p = &d.phonemes[phoneme];
+                if role_support(
+                    p.canonical.as_ref(),
+                    p.additional_realizations.as_deref(),
+                    *role,
+                    catalog,
+                ) == RealizationSupport::Unavailable
+                {
+                    return Some(conflict(
+                        format!("requirements.realizes.{phoneme}"),
+                        format!("closed realizations cannot serve {role:?}"),
+                    ));
+                }
+            }
             InventoryRequirement::NonEmptyClass(id) => {
                 if let Some(def) = d
                     .classes
@@ -335,6 +377,7 @@ fn solve<R: Rng + ?Sized>(
     d: &mut PhonologyDraft,
     catalog: &SoundCatalog,
     physical: &[Realization],
+    durations: &[Duration],
     rng: &mut R,
     options: CompletionOptions,
 ) -> Result<(), PhonologyError> {
@@ -366,7 +409,35 @@ fn solve<R: Rng + ?Sized>(
         }
         if stack.len() == depth {
             let domain: Vec<_> = match &variables[depth] {
-                Variable::Canonical(_) => physical.iter().cloned().map(Value::Canonical).collect(),
+                Variable::Canonical(id) => {
+                    let requirements: Vec<_> = d
+                        .requirements
+                        .iter()
+                        .filter_map(|r| match r {
+                            InventoryRequirement::Timing { phoneme, allowed } if phoneme == id => {
+                                Some(allowed)
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    if requirements.is_empty() {
+                        physical.iter().cloned().map(Value::Canonical).collect()
+                    } else {
+                        physical
+                            .iter()
+                            .flat_map(|r| {
+                                durations
+                                    .iter()
+                                    .filter(|t| requirements.iter().all(|set| set.contains(t)))
+                                    .map(|t| {
+                                        let mut r = r.clone();
+                                        r.segments[0].duration = *t;
+                                        Value::Canonical(r)
+                                    })
+                            })
+                            .collect()
+                    }
+                }
                 Variable::Feature(_, f) => std::iter::once(FeatureValue::NotApplicable)
                     .chain(
                         d.features[f]
@@ -526,11 +597,17 @@ pub(super) fn complete<R: Rng + ?Sized>(
                 d.classes
                     .as_ref()
                     .and_then(|cs| cs.get(id))
-                    .and_then(|c| c.definition.as_ref())
-                    .is_some_and(|def| {
-                        d.phonemes
-                            .iter()
-                            .all(|(id, p)| member(def, id, p, catalog) != Some(true))
+                    .is_some_and(|class| {
+                        if let Some(def) = &class.definition {
+                            d.phonemes
+                                .iter()
+                                .all(|(id, p)| member(def, id, p, catalog) != Some(true))
+                        } else {
+                            // Excluded known members do not close an open inventory.
+                            d.phonemes
+                                .keys()
+                                .all(|id| class.memberships.get(id) == Some(&false))
+                        }
                     })
             })
             .count();
@@ -570,7 +647,14 @@ pub(super) fn complete<R: Rng + ?Sized>(
             class.definition = Some(ClassDefinition::Members(members));
         }
     }
-    solve(&mut d, catalog, &physical, rng, options)?;
+    solve(
+        &mut d,
+        catalog,
+        &physical,
+        &anatomy.prosody.durations,
+        rng,
+        options,
+    )?;
     if d.phonemes.is_empty() {
         return Err(conflict("phonemes", "empty inventory"));
     }
@@ -631,6 +715,23 @@ pub(super) fn complete<R: Rng + ?Sized>(
     ] {
         if nucleus(&d, voiced, catalog) != Some(true) {
             dependencies.push(dep);
+        }
+    }
+    for req in &d.requirements {
+        if let InventoryRequirement::Realizes { phoneme, role } = req {
+            let p = &d.phonemes[phoneme];
+            if role_support(
+                p.canonical.as_ref(),
+                p.additional_realizations.as_deref(),
+                *role,
+                catalog,
+            ) == RealizationSupport::Unresolved
+            {
+                dependencies.push(InventoryDependency::Realization {
+                    phoneme: phoneme.clone(),
+                    role: *role,
+                });
+            }
         }
     }
     let records: Vec<_> = d.phonemes.iter().collect();

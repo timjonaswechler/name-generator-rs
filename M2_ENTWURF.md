@@ -1,7 +1,7 @@
 # M2 — Phoneme, Lautklassen und Inventarbildung
 
 **Status: M2-Produktionsschicht im dokumentierten Umfang implementiert;
-Integration mit M3/M4 und empirische Kalibrierung bleiben offen.**
+M3 und die begrenzte M4-Basis sind angebunden; empirische Kalibrierung bleibt offen.**
 
 Dieses Dokument konkretisiert den [M2-Meilenstein](ROADMAP.md#m2-coherent-phoneme-inventory-and-language-specific-classes)
 unter dem [M1-Vertrag](M1_VERTRAG.md). Nach ausdrücklicher Umsetzungsfreigabe
@@ -234,10 +234,11 @@ Suchdiagnosen und Grenzen; das [Cargo-Beispiel](examples/phonology.rs) erzeugt
 ein vorläufiges Inventar aus Anatomie allein. Die neuen Tests belegen
 Softwareverhalten, keine physiologische Genauigkeit oder Natürlichkeit.
 
-Noch ausstehend sind die Integration phonemischer Wortformen und Silbenregeln
-in M3 sowie kontextuelle Ausspracheprozesse, spracheigene Dauerlizenzen,
-Prosodie und Schreibung in M4. Ungeklärte Abhängigkeiten werden im Ergebnis
-mitgegeben; es wird kein vollständiges `LanguageProfile` vorgetäuscht.
+Phonemische Wortformen, Silbenregeln und Rückkopplung sind inzwischen in
+[M3](M3_API.md) angebunden. [M4](M4_API.md) verbindet Kontextrealisierung,
+spracheigene Dauerlizenzen, Prosodie und Schreibung zu einem geprüften Profil.
+Ein M2-Ergebnis allein bleibt vorläufig und gibt seine Abhängigkeiten mit;
+es wird nicht als vollständiges Profil ausgegeben.
 Empirische Gewichte und weitergehende Auswahlregeln sind nicht kalibriert.
 
 ## 7. Geprüfte Quellen und Grenzen

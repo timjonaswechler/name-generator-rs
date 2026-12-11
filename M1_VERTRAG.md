@@ -1,10 +1,12 @@
 # M1: Vertrag zur Vervollständigung und Validierung
 
-**Status: Spezifikation abgeschlossen; Laufzeitumsetzung ausstehend.**
+**Status: Spezifikation abgeschlossen; integrierte Laufzeitbasis im begrenzten
+M2–M4-Umfang implementiert und geprüft.**
 
 M1 liefert den fachlichen Verarbeitungsvertrag, ein Abhängigkeitsmodell und
-prüfbare Abnahmefälle. Dieses Dokument implementiert keinen Generator und
-behauptet nicht, dass die beschriebenen Laufzeitfälle bereits bestanden sind.
+prüfbare Abnahmefälle. Die heutige Laufzeitoperation und ihre Grenzen beschreibt
+[M4_API.md](M4_API.md); dort sind C01–C13 den integrierten Prüfungen zugeordnet.
+Dieses Dokument bleibt der fachliche Vertrag, keine unbegrenzte Solverzusage.
 Grundlage sind der [vereinbarte Rahmen](SPRACHMODELL.md#vereinbarter-rahmen) und
 [Meilenstein M1](ROADMAP.md#m1-complete-or-validate-a-language-description).
 
@@ -167,17 +169,18 @@ Ein diagnostizierter Widerspruch darf nicht als bloße Sucherschöpfung kaschier
 werden; umgekehrt darf eine abgebrochene Suche nicht als Widerspruch ausgegeben
 werden, wenn dieser nicht nachgewiesen wurde.
 
-## 7. Laufzeit-Abnahmefälle für die spätere Umsetzung
+## 7. Laufzeit-Abnahmefälle
 
 Die Soll-Ergebnisse folgen aus dem vereinbarten Vertrag und unabhängig
 nachvollziehbaren Beispielen, nicht aus dem bestehenden Prototyp. Die Fälle
-sind **spezifiziert, aber noch keine ausgeführten Generator-Tests**.
+werden inzwischen durch die [M4-Profilprüfungen](tests/profile_contracts.rs)
+im unterstützten Modell ausgeführt; die [Zuordnung](M4_API.md#laufzeitnachweise-und-m1-zuordnung)
+benennt die Nachweisgruppen.
 
-Vor der späteren Testausführung werden gültige Referenzprofile unabhängig vom
-getesteten Generator festgelegt und auf die dann verwendete Modellversion
-bezogen. Für die Positivfälle in C01 muss damit die Erfüllbarkeit der jeweiligen
-Referenzanatomie belegt sein; ein unbegründetes „keine Lösung“ darf den Fall
-nicht bestehen lassen. Konkrete ausführbare Fixtureformate folgen mit M2–M4.
+Die positiven `/ta/`-Referenzen mit und ohne Lippen sind unabhängig vom
+getesteten Generator vorgegeben und geprüft. Ein unbegründetes „keine Lösung“
+besteht C01 nicht. Die weiteren Erwartungswerte folgen den unten unverändert
+festgehaltenen Bedingungen; Generatorausgaben sind keine Sollwertquelle.
 
 | Fall | Eingabe beziehungsweise kontrollierte Situation | Erwartetes Ergebnis | Abgefangener Fehlansatz |
 | --- | --- | --- | --- |
@@ -208,6 +211,11 @@ oder Wahrscheinlichkeitsverteilung.
 
 ## 8. Vorhandene Bausteine und Grenzen der Nachweise
 
+- [`language::system`](src/language/system.rs) implementiert inzwischen die
+  gemeinsame M2–M4-Profiloperation. Die [35 Profilprüfungen](tests/profile_contracts.rs)
+  repräsentieren C01–C13 und M4-Fälle, innerhalb der in [M4_API.md](M4_API.md)
+  benannten Modellgrenzen. Natürlichkeit und allgemeine Solvervollständigkeit
+  werden daraus nicht abgeleitet.
 - [LanguageDraft und LanguageProfile](src/language.rs) sowie der
   [Builder](src/language/builder.rs) prüfen bereits vollständig angegebene
   Konfigurationen. Sie implementieren nicht den hier beschriebenen
@@ -220,8 +228,8 @@ oder Wahrscheinlichkeitsverteilung.
   Revalidierung, Anatomieausschlüsse und Positionskonflikte ab.
   [Prosodietests](tests/prosody_contracts.rs) prüfen unter anderem
   Fähigkeitsgrenzen und Anforderungen an Töne.
-- Diese bestehenden Tests liefern Teilnachweise, aber keinen Nachweis für C01–C13
-  als einheitliche Generatoroperation. Das
+- Die älteren Modell-/Prosodietests allein liefern nur Teilnachweise, keinen
+  Ersatz für die integrierten C01–C13-Fälle. Das
   [isolierte Experiment](prototypes/phonology/README.md) ist ebenfalls kein
   Referenzgenerator oder festgelegter Algorithmus für diesen Vertrag.
 
@@ -235,9 +243,11 @@ Der **Spezifikationsanteil von M1 ist abgeschlossen**:
 - Abhängigkeiten, Rückkopplung und unterschiedliche Diagnosen sind abgegrenzt.
 - Die Abnahmefälle benennen erwartetes Verhalten und plausible Gegenfehler.
 
-Die Laufzeitverpflichtungen bleiben erhalten. Sie gelten erst nach Umsetzung
-und tatsächlich ausgeführten Prüfungen als erfüllt; M1 erhält dafür keine
-vorweggenommene Implementierungsfreigabe oder bestandene Testbewertung.
+Die Laufzeitverpflichtungen bleiben erhalten und haben jetzt die oben
+verlinkten integrierten Nachweise im begrenzten M2–M4-Modell. Das ist keine
+Freigabe für weitere Meilensteine oder beliebige neue Regelarten.
+Die folgende Tabelle dokumentiert die ursprüngliche Übergabe; den aktuellen
+Umsetzungsstand führen die jeweiligen M2–M4-API-Referenzen.
 
 | Weiterer Meilenstein | Konkrete Übergabe aus M1 | Dort noch auszuarbeiten |
 | --- | --- | --- |

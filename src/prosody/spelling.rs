@@ -24,11 +24,13 @@ pub enum DurationSpelling {
     Affix { prefix: String, suffix: String },
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ToneSpelling {
     pub tone: Tone,
     pub mark: WrittenMark,
 }
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProsodySpelling {
     pub duration: BTreeMap<Duration, DurationSpelling>,
     pub primary_stress: Option<WrittenMark>,

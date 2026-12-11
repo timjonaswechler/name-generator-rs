@@ -1,11 +1,13 @@
 //! IPA-based configuration and validation foundations for constructed languages.
-//! Word validation and provisional phoneme-inventory completion are available.
-//! Complete automatic language-profile and name generation are not yet implemented.
+//! M2/M3 completion, phonemic word validation and syllabification are available.
+//! language::system integrates bounded M4 profile completion, pronunciation,
+//! prosody and spelling alongside the legacy word API. Name sampling is future work.
 
 pub mod anatomy;
 pub mod language;
 pub mod orthography;
 pub mod phonology;
+pub mod phonotactics;
 pub mod prosody;
 pub mod syllables;
 pub mod validation;

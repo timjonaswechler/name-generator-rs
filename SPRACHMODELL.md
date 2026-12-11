@@ -6,9 +6,10 @@ Dieses Dokument hält den gemeinsamen fachlichen Arbeitsstand fest: Welche Art
 von Sprachgenerator wir wollen, welche Bereiche getrennt bleiben und welche
 Regeln das Datenmodell ausdrücken können soll. Es ist eine Grundlage für die
 weitere Besprechung, **keine pauschale Implementierungsfreigabe für alle Etappen**.
-M2 wurde inzwischen ausdrücklich zur Umsetzung freigegeben; seine konkrete
-Produktions-API und Grenzen stehen in [M2_API.md](M2_API.md). Weitere
-Entwurfsstufen werden dadurch nicht automatisch freigegeben.
+M2, M3 und der begrenzte M4-Umfang wurden inzwischen ausdrücklich zur Umsetzung
+freigegeben. Ihre Produktions-APIs und Grenzen stehen in [M2_API.md](M2_API.md),
+[M3_API.md](M3_API.md) und [M4_API.md](M4_API.md). Weitere Entwurfsstufen werden
+dadurch nicht automatisch freigegeben.
 
 Wir unterscheiden:
 
@@ -116,7 +117,11 @@ vollständige M2-Beschreibungen verarbeitet. Ihre Ausgabe bleibt ein vorläufige
 Inventar; Natürlichkeit und empirische Auswahlgewichte sind nicht nachgewiesen.
 Der [M3-Entwurf](M3_ENTWURF.md) konkretisiert die Phonotaktikseite mit Rollen,
 Regelbereichen, gezielten Ausnahmen und einem künstlichen Beispielregelset.
-Dessen Integration sowie die M4-Realisations- und Prosodieregeln bleiben offen.
+Dazu existiert jetzt eine [Produktionsschicht](M3_API.md) mit Vervollständigung,
+Wortprüfung, Silbifizierung und M2-Rückkopplung. Die M4-Realisations- und
+Prosodieregeln sowie die gemeinsame Profilabschlussprüfung sind inzwischen im
+begrenzten Umfang von [M4](M4_API.md) angebunden. Der [M4-Entwurf](M4_ENTWURF.md)
+erklärt die fachlichen Beispiele und weiterhin offenen Erweiterungen.
 
 ### Konzeptioneller Ablauf
 
@@ -333,16 +338,18 @@ bauen die nächsten Entwurfsrunden auf. Der Verarbeitungsvertrag ist in
    Phoneme, Klassen und Kontraste. Bekannte Vorgaben bleiben intern erhalten;
    spätere Anforderungen dürfen nur erzeugte Entscheidungen erneut öffnen.
    Empirische Kalibrierung ist noch keine Eigenschaft dieses Samplers.
-2. **Regelmodell konkretisieren (M3):** den [Regelentwurf](M3_ENTWURF.md)
-   für Silbenrollen, Sonorität, Grenzprüfungen und wortweite Harmonie mit M2
-   abstimmen. Kodierung, alternative Silbifizierungen und noch offene
-   Harmonieformen festlegen, ohne die Beispielregeln zu Standards zu machen.
-3. **An Beispielen prüfen:** Kann der Entwurf erlaubte, unerlaubte und besondere
-   Fälle unterscheiden, ohne widersprüchliche Ausnahmen anzusammeln?
-4. **Datenmodell festhalten:** Beziehungen, Darstellungsebenen und Regelwirkung
-   aus diesen Fällen ableiten; offene Parameter sichtbar lassen.
-5. **Erst anschließend Umsetzung abstimmen:** Umfang eines Prototyps,
-   Einbindung vorhandener Bausteine und passende Prüfungen vereinbaren.
+2. **M3 weiterverwenden:** die [Produktionsschicht](M3_API.md) ergänzt Regeln,
+   prüft strukturierte Wörter und sucht fehlende Silbengrenzen. Die Fälle des
+   Entwurfs sind als Vertragsprüfungen abgedeckt, keine universellen Standards.
+3. **M4 weiterverwenden:** die [Produktionsschicht](M4_API.md) verbindet
+   Kontextaussprache, Dauer, Prosodie und Schreibung mit gemeinsamen Wortzeugen.
+   Ursprüngliche Angaben bleiben erhalten. Kaskaden und umfassendere Analysen
+   werden dadurch nicht als bereits unterstützt ausgegeben.
+4. **M5 konkretisieren:** Anfrageform, Längenwahl, Häufigkeiten, Eindeutigkeit
+   und Fehlerverhalten für Wort-/Namenssampling vereinbaren. Ein Wortzeuge ist
+   noch kein solcher Sampler.
+5. **M5-Umsetzung abstimmen:** ein unverändertes Sprachprofil für viele Wörter
+   verwenden und Lesbarkeit getrennt von Softwaregültigkeit beurteilen.
 
 Noch nicht beschlossen sind insbesondere Standardinventare, Inventargrößen,
 Auswahlgewichte, Silbenzahlgrenzen, Betonungs-/Tonzuweisung, Seed-Garantien und

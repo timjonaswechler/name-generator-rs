@@ -5,6 +5,7 @@ use crate::syllables::{Presence, Syllable};
 use crate::validation::{ValidationError, ValidationErrors};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DurationRules {
     pub vowels: Vec<Duration>,
     pub consonants: Vec<Duration>,
@@ -23,6 +24,7 @@ pub enum WordEdge {
     End,
 }
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum StressRule {
     #[default]
     None,
@@ -65,6 +67,7 @@ impl StressRule {
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ToneRules {
     pub presence: Presence,
     pub inventory: Vec<Tone>,
@@ -78,6 +81,7 @@ impl Default for ToneRules {
     }
 }
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProsodyRules {
     pub duration: DurationRules,
     pub stress: StressRule,

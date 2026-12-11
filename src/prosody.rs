@@ -26,6 +26,7 @@ impl Duration {
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Segment {
     pub sound: SoundId,
     #[serde(default)]
@@ -109,6 +110,7 @@ pub enum ToneRegister {
     Upstep,
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Tone {
     pub contour: ToneContour,
     #[serde(default)]
@@ -135,6 +137,7 @@ impl Tone {
     }
 }
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SyllableProsody {
     #[serde(default)]
     pub stress: Stress,

@@ -24,3 +24,11 @@ path = "examples/lang.rs"
 [[example]]
 name = "phonology"
 path = "examples/phonology.rs"
+
+[[example]]
+name = "phonotactics"
+path = "examples/phonotactics.rs"
+
+[[example]]
+name = "profile"
+path = "examples/profile.rs"
