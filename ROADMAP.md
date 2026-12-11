@@ -10,7 +10,7 @@ Names should be generated from reusable linguistic rules, not lookup tables of p
 
 Humans will read, pronounce, and discuss the results. Practical pronunciation and consistent, readable spelling matter. IPA describes sounds; it does not guarantee that arbitrary sequences are easy to pronounce or sound natural.
 
-The present Rust library models and validates configurations, derives possible sounds within a bounded articulatory model, and validates supplied word forms with duration, stress, tone, IPA output, and separate spelling. Automatic inventory selection, syllable sampling, and name generation are not implemented.
+The present Rust library models and validates configurations, derives possible sounds within a bounded articulatory model, and validates supplied word forms with duration, stress, tone, IPA output, and separate spelling. Automatic provisional phoneme-inventory completion is implemented in the separate M2 layer. Complete automatic language-profile design, syllable sampling and name generation remain planned.
 
 ## Host-system contract and linguistic boundaries
 
@@ -60,12 +60,12 @@ Search order, backtracking, stopping budgets, and failure diagnostics still need
 
 **Supported** means implemented with relevant local test evidence; **partial** means only part of a checkpoint exists; **planned** means not implemented in the production library; **unverified** means evidence is insufficient. Existing behavior and future acceptance criteria must remain distinct. Test results establish software behavior, not physiological accuracy, universal IPA completeness, naturalness or easy pronunciation.
 
-The production library derives bounded anatomical possibilities and validates manually supplied inventories and word forms. Its automatic language/profile and name generation remains planned. The separate [phonology experiment](prototypes/phonology/README.md), registered in its own [Cargo package](prototypes/phonology/Cargo.toml), already generates a limited set of experimental profiles and forms. It is archived as an experiment, not adopted as the production API, linguistic model, default rule set or proof of a completed milestone. Its parameter values and heuristic weights are not requirements.
+The production library derives bounded anatomical possibilities, completes provisional phoneme inventories and validates manually supplied SoundId-based word forms. Full automatic language-profile and name generation remain planned. The separate [phonology experiment](prototypes/phonology/README.md), registered in its own [Cargo package](prototypes/phonology/Cargo.toml), already generates a limited set of experimental profiles and forms. It is archived as an experiment, not adopted as the production API, linguistic model, default rule set or proof of a completed milestone. Its parameter values and heuristic weights are not requirements.
 
 At the recorded documentation handoff in commit 387a879, the locked library and standalone experiment test suites and both formatting/Clippy checks passed. The commands and their scope are recorded below; no generator implementation changed. Regression evidence remains in [anatomy regressions](tests/anatomy_regressions.rs), [model contracts](tests/model_contracts.rs), [prosody contracts](tests/prosody_contracts.rs), [chart-reference fixtures](tests/ipa_chart_contracts.rs), and [diacritic cases](tests/diacritic_requirements.rs).
 
 - [Active module exports](src/lib.rs) separate anatomy, phonology, syllables, language, and validation. The [registered example](examples/lang.rs) supplies human anatomy, manually selected catalogue sounds, and syllable settings, then prints a configuration summary and IPA for a manually supplied prosodic word form; it contains no random name-generation call.
-- [Cargo configuration](Cargo.toml) disables automatic example discovery and registers only `lang`. The other [example drafts](examples/) are proposals, not implemented library behavior, as also explained in the [README](README.md). Their placeholder generation methods are not evidence of a working generator.
+- [Cargo configuration](Cargo.toml) disables automatic example discovery and explicitly registers `lang` and the [M2 inventory example](examples/phonology.rs). The other [example drafts](examples/) are proposals, not implemented library behavior, as also explained in the [README](README.md). Their placeholder generation methods are not evidence of a working generator.
 - The [existing analysis](ANALYSE_UND_EMPFEHLUNGEN.md) is historical context. Its recommendations are not product requirements, and its old build/test results are not used as evidence for the current implementation. Its automatic-example-discovery failure report does not describe the current Cargo setting. Current compilation is covered by the checks above.
 - [Lua helpers](languages/common.lua) and a [language profile](languages/german.lua) contain additional rules and spelling data. No loader or generation connection was found in the inspected active Rust modules. Their integration and runtime behavior remain unverified.
 
@@ -123,11 +123,11 @@ For each checkpoint, **completion** describes future acceptance unless its curre
 
 **Output:** a provisional phoneme inventory, canonical realization links, relevant class memberships, and unresolved dependencies. Physical sound identities remain distinct from language-specific phonemes.
 
-**Current status and evidence:** [LanguageInventory](src/phonology/builder.rs) supports manual SoundId selection from matching anatomical assessments. A production generator and independent phoneme/class layer remain planned. The isolated experiment is exploratory evidence, not the approved solution.
+**Current status and evidence:** implemented in the bounded production [phoneme layer](src/phonology/system.rs), with [completion](src/phonology/system/complete.rs), a family-based exploratory [sampler](src/phonology/system/sample.rs), [26 contract tests](tests/phoneme_inventory_contracts.rs) and a runnable example. [API semantics and limits](M2_API.md) distinguish this provisional output from a complete LanguageProfile. Missing, partial and complete M2 input share one operation; original facts are retained for reconsidering generated choices. [LanguageInventory](src/phonology/builder.rs) remains the legacy SoundId-based validator. M3/M4 integration and empirical calibration are pending; the old experiment is not the implementation.
 
 **Completion and acceptance cases:** the same anatomy supports different valid generated inventories. No selected physical realization bypasses M0. A contrast choice does not force every possible articulatory series to be complete. A front vowel may be assigned a neutral harmony class without changing its physical features. Automatic choices respect M1's established decisions.
 
-**Open decisions:** the linguistic decision set, selection rules and their justification, representation of contrasts, class definitions, intended inventory-size choices, and empirical weighting. No default inventory, mandatory vowel count, or prototype parameter is adopted by this checkpoint.
+**Open decisions:** empirical selection preferences and size priors, broader linguistic feature/contrast analyses, and integration with M3/M4 constraints. The implemented family policy is an exploratory baseline, not a calibrated naturalness model. No fixed default inventory, mandatory vowel count or prototype parameter is adopted.
 
 ### M3. Syllables and domain-aware phonotactics
 
@@ -139,7 +139,7 @@ For each checkpoint, **completion** describes future acceptance unless its curre
 
 **Output:** a realizable phonotactic description with allowed/prohibited examples and explicit treatment of relevant boundaries and domains.
 
-**Current status and evidence:** partial. [Position rules](src/syllables.rs), the [pattern parser](src/syllables/patterns.rs), and [validation](src/syllables/builder.rs) support explicit weighted sequences, position restrictions, syllabic cores, and forbidden boundary pairs. [Model contracts](tests/model_contracts.rs) cover these existing capabilities. Production class-based, sonority and harmony generation remain planned.
+**Current status and evidence:** partial implementation; further design is in progress in the [M3 working draft](M3_ENTWURF.md). It specifies proposed rule scopes, targeted exceptions, explicit example rules and distinguishing cases without treating M2 as complete. [Position rules](src/syllables.rs), the [pattern parser](src/syllables/patterns.rs), and [validation](src/syllables/builder.rs) support explicit weighted sequences, position restrictions, syllabic cores, and forbidden boundary pairs. [Model contracts](tests/model_contracts.rs) cover these existing capabilities. Production class-based, sonority and harmony generation remain planned.
 
 **Completion and acceptance cases:**
 - In an illustrative CV-only profile, accept /pa/ and reject /pta/ and /pat/. Reject a required pattern with no realizable choice.
@@ -147,7 +147,7 @@ For each checkpoint, **completion** describes future acceptance unless its curre
 - A chosen strict sonority rule can distinguish /plan/ from one-syllable /lpan/. A profile explicitly permitting an /s/+stop pattern can admit a sequence such as German /skaːt/. This does not impose either policy universally.
 - Multiple syllables may have multiple sonority peaks; an open syllable need not fall after its nucleus. These are not rules about tone height.
 - For a deliberately specified front/back harmony system with transparent neutral vowels, front–neutral–front is valid and front–neutral–back is not. A neutral vowel does not reset that rule.
-- Word-initial-only patterns must not leak into medial positions; individually valid syllables do not bypass word-boundary constraints.
+- Word-initial-only patterns must not leak into medial positions; individually valid syllables do not bypass cross-syllable constraints within a word.
 
 **Open decisions:** class/pattern representation, sonority scale and equal-rank behavior, specific exceptions, harmony direction and domains, opaque vowels, compound boundaries, and which constraints are hard rules versus preferences.
 
@@ -208,9 +208,9 @@ Before claiming usability, review representative output with an identified readi
 
 ## Engineering choices and next decision
 
-The working model remains the source of goals and open questions; this roadmap does not turn illustrative examples into defaults. The current API/schema intentionally has no external compatibility layer. Future Rust types, a universal rule language, request fields, inventory sizes, weights, tone/stress assignment and random-seed guarantees are not agreed.
+The working model remains the source of goals and open questions; this roadmap does not turn illustrative examples into defaults. The current API/schema intentionally has no external compatibility layer. M2's implemented types and technical selection policy are documented in the [API reference](M2_API.md). A universal rule language, full-profile/word request schema, empirical size priors, weights, tone/stress assignment and cross-version seed guarantees remain unsettled.
 
-M1's design contract is complete; its runtime obligations are not yet implemented. The next concrete design task is **M2**: specify phoneme/class data and dependent inventory choices under the M1 contract. Work through the physically possible pool, linguistic contrasts and class membership without allocating properties to external versus internal ownership or adopting the old prototype defaults. The main bottleneck is the missing linguistic decision/dependency model, not the number of available IPA symbols.
+M1's design contract is complete; its full-profile runtime obligations remain pending. **M2 now has a production implementation** with language-local identities, feature assignments, scoped contrasts, classes and completion/reconsideration under retained input facts. The [M3 draft](M3_ENTWURF.md) still specifies proposed role patterns, sonority, targeted exceptions, syllable boundaries and word-domain harmony. The next step is to integrate phoneme/class-based word structures and scoped M3 rules, then M4 realization/prosody constraints, without freezing generated choices irreversibly. No property-ownership allocation or old prototype defaults are adopted. Empirical selection weights remain uncalibrated.
 
 Further derived IPA combinations require audited notation/features and bounded anatomical rules. Whether the existing [Lua data](languages/) becomes an integrated rule interface is still undecided. Human-language datasets can inform a justified sample and weighting method; no calibrated distribution or physiological validation is claimed.
 

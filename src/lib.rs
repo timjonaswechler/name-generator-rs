@@ -1,5 +1,6 @@
 //! IPA-based configuration and validation foundations for constructed languages.
-//! Word validation is available; random language or name generation is not yet implemented.
+//! Word validation and provisional phoneme-inventory completion are available.
+//! Complete automatic language-profile and name generation are not yet implemented.
 
 pub mod anatomy;
 pub mod language;

@@ -5,7 +5,10 @@
 Dieses Dokument hält den gemeinsamen fachlichen Arbeitsstand fest: Welche Art
 von Sprachgenerator wir wollen, welche Bereiche getrennt bleiben und welche
 Regeln das Datenmodell ausdrücken können soll. Es ist eine Grundlage für die
-weitere Besprechung, **keine Implementierungsfreigabe und keine fertige API-Spezifikation**.
+weitere Besprechung, **keine pauschale Implementierungsfreigabe für alle Etappen**.
+M2 wurde inzwischen ausdrücklich zur Umsetzung freigegeben; seine konkrete
+Produktions-API und Grenzen stehen in [M2_API.md](M2_API.md). Weitere
+Entwurfsstufen werden dadurch nicht automatisch freigegeben.
 
 Wir unterscheiden:
 
@@ -105,6 +108,15 @@ Sonorität hilft bei dieser Aufgabe; sie ersetzt nicht die Inventarauswahl.
 Das Inventar bestimmt die Silbenregeln nicht vollständig. Zwei Sprachen können
 ähnliche Inventare haben und dennoch unterschiedliche Lautfolgen erlauben.
 Beide Entwurfsaufgaben müssen anschließend aufeinander abgestimmt werden.
+
+Das [M2-Modell](M2_ENTWURF.md) konkretisiert die Inventarseite mit Identitäten,
+Merkmalszuordnungen, Kontrastbereichen, Klassen und Beispielen. Dazu existiert
+jetzt eine [Produktionsschicht](M2_API.md), die Anatomie-only-, partielle und
+vollständige M2-Beschreibungen verarbeitet. Ihre Ausgabe bleibt ein vorläufiges
+Inventar; Natürlichkeit und empirische Auswahlgewichte sind nicht nachgewiesen.
+Der [M3-Entwurf](M3_ENTWURF.md) konkretisiert die Phonotaktikseite mit Rollen,
+Regelbereichen, gezielten Ausnahmen und einem künstlichen Beispielregelset.
+Dessen Integration sowie die M4-Realisations- und Prosodieregeln bleiben offen.
 
 ### Konzeptioneller Ablauf
 
@@ -317,12 +329,14 @@ Der [Eingabe- und Ausgaberahmen](#vereinbarter-rahmen) ist festgehalten. Darauf
 bauen die nächsten Entwurfsrunden auf. Der Verarbeitungsvertrag ist in
 [M1](M1_VERTRAG.md) spezifiziert; seine Laufzeitumsetzung bleibt ausstehend.
 
-1. **Inventarmodell ausarbeiten (M2):** sprachliche Identität, Kontraste,
-   Lautserien, Klassen, erlaubte Lücken und ihre Abhängigkeiten konkretisieren.
-   Dabei den M1-Vertrag für beliebig unvollständige Eingaben einhalten, ohne
-   Zuständigkeiten für die Herkunft einzelner Angaben vorzuschreiben.
-2. **Ein kleines Regelset entwerfen:** Silbenformen, Klassenmuster,
-   Sonorität, ausgewählte Übergänge und gegebenenfalls Harmonie beschreiben.
+1. **M2 weiterverwenden:** die [Produktions-API](M2_API.md) liefert vorläufige
+   Phoneme, Klassen und Kontraste. Bekannte Vorgaben bleiben intern erhalten;
+   spätere Anforderungen dürfen nur erzeugte Entscheidungen erneut öffnen.
+   Empirische Kalibrierung ist noch keine Eigenschaft dieses Samplers.
+2. **Regelmodell konkretisieren (M3):** den [Regelentwurf](M3_ENTWURF.md)
+   für Silbenrollen, Sonorität, Grenzprüfungen und wortweite Harmonie mit M2
+   abstimmen. Kodierung, alternative Silbifizierungen und noch offene
+   Harmonieformen festlegen, ohne die Beispielregeln zu Standards zu machen.
 3. **An Beispielen prüfen:** Kann der Entwurf erlaubte, unerlaubte und besondere
    Fälle unterscheiden, ohne widersprüchliche Ausnahmen anzusammeln?
 4. **Datenmodell festhalten:** Beziehungen, Darstellungsebenen und Regelwirkung

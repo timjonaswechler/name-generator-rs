@@ -20,3 +20,7 @@ anyhow = "1.0"
 [[example]]
 name = "lang"
 path = "examples/lang.rs"
+
+[[example]]
+name = "phonology"
+path = "examples/phonology.rs"

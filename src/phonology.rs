@@ -6,6 +6,7 @@ mod descriptions;
 pub mod diacritics;
 pub(crate) mod macros;
 pub mod phonemes;
+pub mod system;
 pub mod vowels;
 
 pub use builder::LanguageInventory;
