@@ -40,6 +40,14 @@ cargo run --locked --example profile
 
 Das Beispiel zeigt Anatomie-only-Vervollständigung und anschließend `/ˈpaːn.ka/` → `[ˈpaːŋ.ka]` → `paanka` für ein ausdrücklich vorgegebenes Regelset. API, Informationssemantik, Auswahlpolitik und Grenzen stehen in [M4_API.md](M4_API.md). Wort-/Namenssampling bleibt M5; automatische Schreibung ist noch kein Lesbarkeitsnachweis.
 
+Der erste **M5-Sampler** erzeugt jetzt Wortformen und Namenslisten für exakte Silbenzahlen oder endliche Silbenbereiche:
+
+```sh
+cargo run --locked --example names
+```
+
+Namensduplikate werden nach der tatsächlichen Schreibung des Profils verglichen, nicht durch pauschales Entfernen von Betonung. Innerhalb eines Aufrufs werden Wortformen ohne Zurücklegen durchlaufen; ein zu kleiner Namensraum und ein Budgetende bleiben unterscheidbar. Details und noch offene automatische Längenwahl stehen in [M5_API.md](M5_API.md). Das ist kein Nachweis natürlicher oder kulturell passender Namen.
+
 ## Beispiele und Entwürfe
 
-`examples/lang.rs`, `examples/phonology.rs`, `examples/phonotactics.rs` und `examples/profile.rs` sind die ausdrücklich registrierten Cargo-Beispiele. Die übrigen Dateien in `examples/` sind übernommene Architekturentwürfe, keine eigenständig kompilierbaren Programme. Deshalb bleibt die automatische Beispielerkennung in `Cargo.toml` deaktiviert.
+`examples/lang.rs`, `examples/phonology.rs`, `examples/phonotactics.rs`, `examples/profile.rs` und `examples/names.rs` sind die ausdrücklich registrierten Cargo-Beispiele. Die übrigen Dateien in `examples/` sind übernommene Architekturentwürfe, keine eigenständig kompilierbaren Programme. Deshalb bleibt die automatische Beispielerkennung in `Cargo.toml` deaktiviert.

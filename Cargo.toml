@@ -14,6 +14,7 @@ thiserror = "1.0"
 indexmap = "2.0"
 colored = "2.1.0"
 anyhow = "1.0"
+unicode-normalization = "0.1"
 
 [lib]
 
@@ -32,3 +33,7 @@ path = "examples/phonotactics.rs"
 [[example]]
 name = "profile"
 path = "examples/profile.rs"
+
+[[example]]
+name = "names"
+path = "examples/names.rs"

@@ -4,7 +4,8 @@
 [M2](M2_API.md) und [M3](M3_API.md) mit kontextabhängiger Aussprache,
 phonembezogenen Dauerlizenzen, Betonung, Ton und getrennter Schreibung.
 Die Umsetzung ist **auf den unten beschriebenen nichtkaskadierenden Umfang
-begrenzt**, kein allgemeiner phonologischer Solver oder M5-Namenssampler.
+begrenzt**, kein allgemeiner phonologischer Solver. Der darauf aufbauende
+endliche M5-Sampler ist separat in [M5_API.md](M5_API.md) beschrieben.
 
 ## Einstieg
 
@@ -214,8 +215,9 @@ Die automatische Politik ist ausweisbar, nicht empirisch kalibriert:
 
 Kaskaden auf phonetischer Ausgabe, Tilgung, Epenthese, neue Silbifizierung,
 komplexe Prosodieprozesse, native Schrift und universelle Kontrastanalyse bleiben
-außerhalb dieser Basis. M5-Wort-/Namenssampling, Zielgruppenlesbarkeit und
-linguistische Natürlichkeit sind nicht durch M4-Strukturtests erledigt.
+außerhalb dieser Basis. Das endliche [M5-Sampling](M5_API.md) hat eigene Laufzeitprüfungen.
+Automatische unbegrenzte Längenwahl, Zielgruppenlesbarkeit und linguistische
+Natürlichkeit sind dadurch nicht erledigt.
 
 ## Laufzeitnachweise und M1-Zuordnung
 

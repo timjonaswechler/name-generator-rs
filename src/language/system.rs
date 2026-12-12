@@ -10,6 +10,7 @@
 //! ```
 mod complete;
 mod realize;
+pub mod sampling;
 mod spelling;
 
 use crate::anatomy::speaker::SpeakerAnatomy;

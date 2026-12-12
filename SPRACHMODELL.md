@@ -6,10 +6,10 @@ Dieses Dokument hält den gemeinsamen fachlichen Arbeitsstand fest: Welche Art
 von Sprachgenerator wir wollen, welche Bereiche getrennt bleiben und welche
 Regeln das Datenmodell ausdrücken können soll. Es ist eine Grundlage für die
 weitere Besprechung, **keine pauschale Implementierungsfreigabe für alle Etappen**.
-M2, M3 und der begrenzte M4-Umfang wurden inzwischen ausdrücklich zur Umsetzung
-freigegeben. Ihre Produktions-APIs und Grenzen stehen in [M2_API.md](M2_API.md),
-[M3_API.md](M3_API.md) und [M4_API.md](M4_API.md). Weitere Entwurfsstufen werden
-dadurch nicht automatisch freigegeben.
+M2, M3, der begrenzte M4-Umfang und der erste endliche M5-Schnitt wurden
+inzwischen zur Umsetzung freigegeben. Ihre Produktions-APIs und Grenzen stehen
+in [M2_API.md](M2_API.md), [M3_API.md](M3_API.md), [M4_API.md](M4_API.md) und
+[M5_API.md](M5_API.md). Weitere Entwurfsstufen werden nicht automatisch freigegeben.
 
 Wir unterscheiden:
 
@@ -332,7 +332,8 @@ späteren Entscheidung.
 
 Der [Eingabe- und Ausgaberahmen](#vereinbarter-rahmen) ist festgehalten. Darauf
 bauen die nächsten Entwurfsrunden auf. Der Verarbeitungsvertrag ist in
-[M1](M1_VERTRAG.md) spezifiziert; seine Laufzeitumsetzung bleibt ausstehend.
+[M1](M1_VERTRAG.md) spezifiziert und im begrenzten [M2–M4-Umfang](M4_API.md)
+inzwischen als integrierte Laufzeitoperation umgesetzt.
 
 1. **M2 weiterverwenden:** die [Produktions-API](M2_API.md) liefert vorläufige
    Phoneme, Klassen und Kontraste. Bekannte Vorgaben bleiben intern erhalten;
@@ -345,17 +346,20 @@ bauen die nächsten Entwurfsrunden auf. Der Verarbeitungsvertrag ist in
    Kontextaussprache, Dauer, Prosodie und Schreibung mit gemeinsamen Wortzeugen.
    Ursprüngliche Angaben bleiben erhalten. Kaskaden und umfassendere Analysen
    werden dadurch nicht als bereits unterstützt ausgegeben.
-4. **M5 konkretisieren:** Anfrageform, Längenwahl, Häufigkeiten, Eindeutigkeit
-   und Fehlerverhalten für Wort-/Namenssampling vereinbaren. Ein Wortzeuge ist
-   noch kein solcher Sampler.
-5. **M5-Umsetzung abstimmen:** ein unverändertes Sprachprofil für viele Wörter
-   verwenden und Lesbarkeit getrennt von Softwaregültigkeit beurteilen.
+4. **Endliches M5 weiterverwenden:** der [Sampler](M5_API.md) erzeugt auf einem
+   festen Profil Wortformen und unterschiedliche Namensschreibungen. Verschiedene
+   Wortpfade bleiben erhalten; ein Wortzeuge allein ist weiterhin kein Sampler.
+5. **M5 ausbauen:** automatische variable Länge ohne vorgegebenen Höchstwert,
+   konfigurierbare Häufigkeiten und die Bewertung für eine konkrete Lesergruppe
+   abstimmen. Der erste endliche Schnitt schließt den ganzen Meilenstein nicht ab.
 
-Noch nicht beschlossen sind insbesondere Standardinventare, Inventargrößen,
-Auswahlgewichte, Silbenzahlgrenzen, Betonungs-/Tonzuweisung, Seed-Garantien und
-das Verfahren bei unerfüllbaren Generierungsanfragen. Eine ungültige Form darf
-nicht als erfolgreicher Ausweg ausgegeben werden; Suchverfahren und Abbruchpolitik
-müssen dafür noch festgelegt werden.
+Die konkreten technischen M2–M4-Politiken sind in ihren API-Referenzen
+festgehalten, nicht als universelle Standardinventare oder empirische Gewichte.
+M5 implementiert jetzt exakte/endliche Silbenanfragen, Eindeutigkeit nach
+wirklicher Schreibung und nachvollziehbare Erschöpfungs-/Budgetdiagnosen.
+Automatische unbegrenzte Längenwahl und konfigurierbare Häufigkeiten bleiben offen.
+Es gibt keine neue Seed-Garantie oder versteckte Silbenzahlgrenze. Eine ungültige
+Form darf nicht als erfolgreicher Ausweg erscheinen.
 
 Empirische Kalibrierung und eine Bewertung tatsächlicher Ausgaben bleiben eigene
 Arbeit. Ziel-Lesergruppe und benötigte Aussprachehilfen müssen dafür noch

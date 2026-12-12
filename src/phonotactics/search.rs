@@ -177,6 +177,57 @@ fn candidates(
     })
 }
 
+type PatternDomains = Vec<(SyllableShape, Vec<Vec<PhonemeId>>)>;
+/// Domain rows describe a union of Cartesian products, not separate weighted analyses.
+pub(crate) fn candidate_domains(
+    r: &PhonotacticRules,
+    i: &PhonemeInventory,
+    first: bool,
+    last: bool,
+    budget: &mut Budget,
+) -> Result<PatternDomains, PhonotacticError> {
+    Ok(candidates(r, i, first, last, budget)?
+        .specs
+        .into_iter()
+        .map(|s| (s.shape, s.product.domains))
+        .collect())
+}
+/// M3 continuation without a stored representative word path.
+#[derive(Clone)]
+pub(crate) struct Continuation {
+    previous: Option<Edge>,
+    harmony: Vec<Option<usize>>,
+}
+impl Continuation {
+    pub(crate) fn new(r: &PhonotacticRules) -> Self {
+        Self {
+            previous: None,
+            harmony: vec![None; r.harmony.len()],
+        }
+    }
+    pub(crate) fn advance(
+        &self,
+        r: &PhonotacticRules,
+        i: &PhonemeInventory,
+        s: &PhonemicSyllable,
+        last: bool,
+    ) -> Result<Option<Self>, PhonotacticError> {
+        let check = || -> Result<Self, PhonotacticError> {
+            validate::local(r, i, s, self.previous.is_none(), last, 0)?;
+            let harmony = validate::advance(r, i, s, self.previous.as_ref(), &self.harmony)?;
+            Ok(Self {
+                previous: Some(validate::edge(s)),
+                harmony,
+            })
+        };
+        match check() {
+            Ok(next) => Ok(Some(next)),
+            Err(e) if e.kind == PhonotacticErrorKind::Unsupported => Err(e),
+            Err(_) => Ok(None),
+        }
+    }
+}
+
 /// Fixed-input search: the cursor only advances, and no phoneme/duration is rewritten.
 pub(super) fn syllabify(
     r: &PhonotacticRules,

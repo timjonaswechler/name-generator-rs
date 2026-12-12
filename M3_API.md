@@ -7,7 +7,8 @@ Regelbeschreibungen verwenden dieselbe Vervollständigung, keine Aufrufermodi.
 
 **Das M3-Ergebnis allein ist noch kein vollständiges Sprachprofil.** Die
 [M4-Schicht](M4_API.md) ergänzt inzwischen Kontextrealisierung, Prosodie,
-Schreibung und gemeinsamen Profilabschluss. Ein M5-Namenssampler fehlt weiterhin. Ein M3-Wortzeuge ist keine empirische Natürlichkeitsbewertung.
+Schreibung und gemeinsamen Profilabschluss. [M5](M5_API.md) ergänzt inzwischen
+endliches Wort-/Namenssampling; der M3-Zeuge allein ist kein Sampler. Ein M3-Wortzeuge ist keine empirische Natürlichkeitsbewertung.
 Das Beispielregelset F aus [M3_ENTWURF.md](M3_ENTWURF.md) ist eine Testkonfiguration,
 kein eingebauter Standard für alle Sprachen.
 

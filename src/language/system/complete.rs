@@ -447,7 +447,7 @@ fn compile(
         spelling,
     }))
 }
-fn minimum(rule: &StressRule) -> Result<usize, ProfileError> {
+pub(super) fn minimum(rule: &StressRule) -> Result<usize, ProfileError> {
     if let StressRule::Fixed { offset, .. } = rule {
         offset
             .checked_add(1)
