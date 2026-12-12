@@ -1508,3 +1508,54 @@ fn automatic_length_support_can_be_periodic_and_m4_dependent() {
         assert_eq!(w.spell().unwrap(), expected);
     }
 }
+
+fn first_syllable_key(w: &PronouncedWord) -> Vec<PhonemeId> {
+    w.syllables()[0]
+        .units()
+        .map(|u| u.phoneme.phoneme.clone())
+        .collect()
+}
+#[test]
+fn batch_sampling_reselects_prefixes_instead_of_draining_a_subtree() {
+    let c = SoundCatalog::builtin();
+    let m = build(g(&c), &c);
+    let before = m.to_description();
+    // G has four first syllables and sixteen continuations per first syllable.
+    // This regression seed must not drain eight leaves of one branch before
+    // reconsidering the first syllable. No claim is made for every random seed.
+    let out = names(&m, 8, SyllableCount::Exact(3)).unwrap();
+    assert!(
+        out.iter()
+            .map(first_syllable_key)
+            .collect::<BTreeSet<_>>()
+            .len()
+            > 1
+    );
+    assert_eq!(spellings(&out).len(), 8);
+    checked(&m, &out);
+    assert_eq!(m.to_description(), before);
+}
+#[test]
+fn reselection_does_not_enforce_artificial_prefix_quotas() {
+    let c = SoundCatalog::builtin();
+    let m = build(g(&c), &c);
+    let out = m
+        .sample_names_with_rng(
+            8,
+            SyllableCount::Exact(3),
+            &mut Constant(0),
+            SamplingOptions::default(),
+        )
+        .unwrap();
+    // Repeated selection of a still-open prefix is allowed. A round-robin or
+    // forced-diversity "fix" would violate this controlled-choice case.
+    assert_eq!(
+        out.iter()
+            .map(first_syllable_key)
+            .collect::<BTreeSet<_>>()
+            .len(),
+        1
+    );
+    assert_eq!(spellings(&out).len(), 8);
+    checked(&m, &out);
+}

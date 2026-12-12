@@ -70,7 +70,42 @@ impl Cursor {
         }
     }
 }
+/// Flat arena: paths, not continuation states, own exhaustion. No recursive drop.
+#[derive(Default)]
+struct ClosedNode {
+    closed: bool,
+    children: Vec<(Label, usize)>,
+}
+struct ClosedPaths {
+    nodes: Vec<ClosedNode>,
+}
+impl ClosedPaths {
+    fn new() -> Self {
+        Self {
+            nodes: vec![ClosedNode::default()],
+        }
+    }
+    fn child(
+        &mut self,
+        parent: usize,
+        label: &Label,
+        budget: &mut Budget,
+    ) -> Result<usize, Failure> {
+        for (known, id) in &self.nodes[parent].children {
+            charge(budget, "sampling.closed_prefixes")?;
+            if known == label {
+                return Ok(*id);
+            }
+        }
+        charge(budget, "sampling.closed_prefixes")?;
+        let id = self.nodes.len();
+        self.nodes.push(ClosedNode::default());
+        self.nodes[parent].children.push((label.clone(), id));
+        Ok(id)
+    }
+}
 struct Frame {
+    node: usize,
     cursor: Cursor,
     raw: Raw,
     variants: Option<Variants>,
@@ -87,6 +122,7 @@ impl Frame {
         rng: &mut R,
     ) -> Result<Self, Failure> {
         Ok(Self {
+            node: 0,
             raw: Raw::new(
                 language,
                 depth == 0,
@@ -139,11 +175,13 @@ impl Frame {
         }
     }
 }
-/// An iterative labelled-path traversal. Shared future states never erase prefixes.
+/// Fresh local choices per output, with persistent exhaustion of labelled paths.
 pub(super) struct Walker {
     length: usize,
     stack: Vec<Frame>,
     path: Vec<Label>,
+    closed: ClosedPaths,
+    restart: bool,
 }
 impl Walker {
     pub(super) fn new<R: Rng + ?Sized>(
@@ -166,6 +204,8 @@ impl Walker {
             length,
             stack: vec![root],
             path: vec![],
+            closed: ClosedPaths::new(),
+            restart: false,
         })
     }
     pub(super) fn next<R: Rng + ?Sized>(
@@ -175,6 +215,23 @@ impl Walker {
         budget: &mut Budget,
         rng: &mut R,
     ) -> Result<Option<PronouncedWord>, Failure> {
+        if self.closed.nodes[0].closed {
+            return Ok(None);
+        }
+        if self.restart {
+            self.stack.clear();
+            self.path.clear();
+            self.stack.push(Frame::new(
+                language,
+                Cursor::initial(language),
+                0,
+                self.length,
+                order,
+                budget,
+                rng,
+            )?);
+            self.restart = false;
+        }
         loop {
             let depth = self.path.len();
             let Some(frame) = self.stack.last_mut() else {
@@ -183,16 +240,24 @@ impl Walker {
             charge(budget, "sampling.word_prefixes")?;
             let last = depth + 1 == self.length;
             let Some((label, m3)) = frame.next(language, last, order, budget, rng)? else {
+                self.closed.nodes[frame.node].closed = true;
                 self.stack.pop();
                 if !self.stack.is_empty() {
                     self.path.pop();
                 }
                 continue;
             };
+            let child_node = self.closed.child(frame.node, &label, budget)?;
+            if self.closed.nodes[child_node].closed {
+                continue;
+            }
             let next = frame
                 .cursor
                 .advance(label.clone(), m3, depth == 0, &language.plan.stress);
             if last {
+                // A fixed complete label path is attempted at most once, including
+                // rejected paths. Free allophones do not create new logical forms.
+                self.closed.nodes[child_node].closed = true;
                 if !next.stress.accepts(&language.plan.stress) {
                     continue;
                 }
@@ -242,15 +307,21 @@ impl Walker {
                     realize::word(language.plan.clone(), input, &mut realize::Random(rng))
                 };
                 match result {
-                    Ok(word) => return Ok(Some(word)),
+                    Ok(word) => {
+                        self.restart = order == Order::Random;
+                        return Ok(Some(word));
+                    }
                     Err(e) if e.kind == ProfileErrorKind::Unsupported => return Err(e.into()),
                     Err(_) => continue,
                 }
             } else {
                 if next.stress.choices(&language.plan.stress).is_empty() {
+                    self.closed.nodes[child_node].closed = true;
                     continue;
                 }
-                let child = Frame::new(language, next, depth + 1, self.length, order, budget, rng)?;
+                let mut child =
+                    Frame::new(language, next, depth + 1, self.length, order, budget, rng)?;
+                child.node = child_node;
                 self.path.push(label);
                 self.stack.push(child);
             }

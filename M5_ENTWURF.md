@@ -161,9 +161,11 @@ Quellen oder allein aus Anatomie gewonnen.
 
 ## 3. Auswahlhäufigkeiten sind keine Sprachregeln
 
-**Umgesetzte technische Basis:** zufällige Permutationen unterschiedlicher
-Silbenformen, Phonem- und Prosodiedomänen in einer verzögerten Tiefensuche;
-aktive realisierbare Längen werden nach ihren Profilgewichten ausgewählt.
+**Umgesetzte technische Basis:** neue zufällige lokale Permutationen von
+Silbenformen, Phonem- und Prosodiedomänen für jede Wortausgabe. Eine verzögerte
+Suche mit gemerkten abgeschlossenen Präfixpfaden verhindert, dass zunächst ein
+ganzer Ast entleert werden muss. Aktive realisierbare Längen werden nach ihren
+Profilgewichten ausgewählt.
 Konfigurierbare Längengewichte sind implementiert; Silbenformgewichte noch
 nicht. Es gibt **keine Gleichverteilung fertiger Wörter oder Namensschreibungen**. Verzweigung und Präfixreihenfolge beeinflussen die Ausgabe.
 
@@ -277,7 +279,7 @@ Anfragebedingungen. „Die nächste Silbe ist lokal gültig“ genügt nicht. Di
 Aufbereitung muss deshalb auch wortfinale Bedingungen und M4-Kontexte beachten.
 
 Für einen endlichen Längenraum ist eine verzögerte, zufällig geordnete
-Auswahl ohne erneute Besuche derselben vollständigen Wortform implementiert. So kann der
+Auswahl ohne erneute Realisierung derselben vollständigen Wortform implementiert. So kann der
 Sampler den Raum bei Bedarf tatsächlich ausschöpfen, statt dieselben Wörter
 bis zu einer erfundenen Versuchsgrenze wiederzuwürfeln. Dabei dürfen bislang
 nicht betrachtete Ton-, Dauer- oder lexikalische Betonungsvarianten nicht
@@ -317,7 +319,7 @@ Das widerlegt nicht K als Sprache.
 ## 8. Abnahmefälle und Nachweise
 
 Die bisherigen endlichen Fälle und der Längenprofil-Ausbau sind inzwischen in
-[39 Sampler-Vertragsprüfungen](tests/sampling_contracts.rs) umgesetzt und ausgeführt,
+[41 Sampler-Vertragsprüfungen](tests/sampling_contracts.rs) umgesetzt und ausgeführt,
 ergänzt um fünf numerische Unitprüfungen und einen erweiterten M4-Profilvertrag.
 Bei M5-12 sind kontrollierte Grundauswahl und Längengewichte geprüft;
 konfigurierbare Silbenformgewichte bleiben offen. Zahlen sind Fixtureeigenschaften,
@@ -377,9 +379,14 @@ in einer entfernten Kopie bestätigte, dass der neue Längengraph den
 M4-Beobachterzustand nicht verlieren darf: Der erweiterte Profiltest erkannte
 den dadurch falschen Ausschluss gültiger Längen.
 
-**Als Nächstes offen:** gegebenenfalls vollständige Grundwortschablonen und
-Silbenformgewichte abgrenzen sowie erzeugte Namen für eine konkrete Lesergruppe
-bewerten. Empirische Längenpräferenzen werden durch die technische geometrische
+Eine erste [Ausgabeprüfung](M5_AUSGABEPRUEFUNG.md) vergleicht drei gestaltete
+Profile und ein Anatomy-only-Profil. Der bestätigte Traversierungseffekt wurde
+behoben; die technische generierte Umschrift bleibt ein konkretes
+Lesbarkeitsproblem. Das ist noch keine abgeschlossene Leserbewertung.
+
+**Als Nächstes offen:** praktische Schreibung für eine Ziel-Lesergruppe
+verbessern und abnehmen; danach gegebenenfalls vollständige Grundwortschablonen
+und Silbenformgewichte abgrenzen. Empirische Längenpräferenzen werden durch die technische geometrische
 Ergänzung nicht behauptet. M5 ist damit weiterhin kein abgeschlossener
 Natürlichkeits- oder Lesbarkeitsnachweis.
 Native Schrift, kulturelle Namensregeln, Wortbedeutungen und Grammatik sind

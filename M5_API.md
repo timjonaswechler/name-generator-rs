@@ -171,6 +171,15 @@ verschiedene Wortanfänge gehen nicht durch Zusammenlegen ihrer Zukunftszuständ
 verloren. Dauer-, Ton- und Betonungsmöglichkeiten bleiben eigene Varianten.
 M3/M4-Kontexte werden früh und fertige Wörter abschließend geprüft.
 
+Nach jeder zufälligen Ausgabe beginnt die lokale Auswahl erneut am Wortanfang,
+statt zunächst alle Fortsetzungen desselben Präfixes abzuarbeiten. Eine flache
+Präfix-Arena merkt ausgegebene und erschöpfte beschriftete Pfade; vollständige
+gesperrte Formen werden nicht erneut realisiert. Gemeinsame Präfixe können neu
+geprüft werden, und der Speicherbedarf wächst mit den untersuchten Pfaden.
+Diese Streuungsverbesserung erzwingt keine Präfixquoten und ändert weder
+Sprachregeln noch Längengewichte. [Messung und Beispielausgaben](M5_AUSGABEPRUEFUNG.md)
+trennen diesen technischen Effekt von einer noch offenen Leserbewertung.
+
 Eine geordnete Vorprüfung sucht bis zu zwei zulässige Wortformen, bevor Zufall
 für die Wortauswahl verwendet wird. Eine tatsächlich einzelne Form benötigt
 keine bedeutungslose Auswahl; echte physische Realisierungsalternativen können
@@ -245,13 +254,15 @@ die festen Längengewichte statt einer generell gleichen Chance aller Längen.
 
 ## Nachweise und noch offener Umfang
 
-[39 Sampler-Vertragsprüfungen](tests/sampling_contracts.rs) verwenden unabhängig
+[41 Sampler-Vertragsprüfungen](tests/sampling_contracts.rs) verwenden unabhängig
 festgelegte kleine Regelsprachen: G mit genau vier Einsilbern beziehungsweise
 64 Dreisilbern, G′ mit vier Formen und zwei Schreibungen sowie K mit nur einem
 zulässigen Einsilber. Sie prüfen außerdem Teilinformation und Snapshots,
 Grundformgrenzen, Nullgewichte, gleiche Längenmassen trotz unterschiedlicher
 Wortkapazität, periodische M4-abhängige Längen, große Betonungsabstände,
-Unicode/Ausschlüsse und Ressourcenende mit gültigen Teilergebnissen.
+Unicode/Ausschlüsse und Ressourcenende mit gültigen Teilergebnissen. Der
+Präfix-Regressionsfall schlug vor der Neuauswahl fehl und besteht danach; eine
+konstante Auswahlquelle schützt zusätzlich gegen erzwungene Abwechslungsquoten.
 
 [Fünf zusätzliche numerische Unitprüfungen](src/language/system/sampling/selection.rs)
 verwenden handgerechnete Massen und kontrollierte Zufallsbits für bedingte

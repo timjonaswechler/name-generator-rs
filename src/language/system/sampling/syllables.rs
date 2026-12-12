@@ -130,7 +130,7 @@ impl Raw {
         }
     }
 }
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct Label {
     pub syllable: PhonemicSyllable,
     pub prosody: SyllableProsodyDraft,

@@ -391,9 +391,13 @@ Weitergehende Formgewichte und empirische Verteilungen bleiben offen.
 Es gibt keine neue Seed-Garantie oder versteckte Silbenzahlgrenze. Eine ungültige
 Form darf nicht als erfolgreicher Ausweg erscheinen.
 
-Empirische Kalibrierung und eine Bewertung tatsächlicher Ausgaben bleiben eigene
-Arbeit. Ziel-Lesergruppe und benötigte Aussprachehilfen müssen dafür noch
-konkretisiert werden. PHOIBLE und WALS können Referenzen liefern, nicht unmittelbar
+Eine erste [technische Ausgabeprüfung](M5_AUSGABEPRUEFUNG.md) mit konkreten
+Profilen ist durchgeführt. Die Traversierung erzeugt nicht mehr zwangsläufig
+zusammenhängende Präfixblöcke; es werden keine Abwechslungsquoten erzwungen.
+Die automatisch erzeugte technische Schreibung zeigte dagegen weiterhin
+auffällige Markerkollisionen. Empirische Kalibrierung und menschliche Bewertung
+bleiben eigene Arbeit; Ziel-Lesergruppe und Aussprachehilfen sind noch zu
+konkretisieren. PHOIBLE und WALS können Referenzen liefern, nicht unmittelbar
 fertige, unverzerrte Wahrscheinlichkeitsregeln. Lautwandel, Wortbildung und Grammatik
 benötigen später jeweils einen abgegrenzten Entwurf; sie sind hier nicht bereits
 spezifiziert.

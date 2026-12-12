@@ -37,3 +37,7 @@ path = "examples/profile.rs"
 [[example]]
 name = "names"
 path = "examples/names.rs"
+
+[[example]]
+name = "audition"
+path = "examples/audition.rs"
