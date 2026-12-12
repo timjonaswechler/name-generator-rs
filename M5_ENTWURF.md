@@ -1,7 +1,8 @@
 # M5 — Wörter und Namenskandidaten aus einem festen Profil
 
-**Status: erster endlicher M5-Umfang implementiert und geprüft; automatische
-Längenwahl ohne Vorgabe und Gewichtskonfiguration bleiben offen.**
+**Status: endliche Anfragen, Grundform-Längenprofile und automatische Auswahl
+implementiert und geprüft.** Vollständige Wortschablonen, gewichtete
+Silbenformen und empirische Bewertung bleiben offen.
 
 M3/M4 sind in `bdcfda6` als begrenzte Produktionsbasis gesichert.
 [M4](M4_API.md) vervollständigt Profile und konkrete Wörter; sein Wortzeuge ist
@@ -11,7 +12,9 @@ entwerfen oder fertige Namen nachzuschlagen.
 
 Die Eindeutigkeit nach tatsächlicher Schreibung und der erste endliche Schnitt
 wurden nach Besprechung freigegeben. Die konkrete API steht in [M5_API.md](M5_API.md).
-Weitergehende Längen- und Gewichtsvorschläge sind weiterhin **nicht umgesetzt**.
+Das vereinbarte sprachspezifische [Längenprofil für Grundformen](#längenprofil-für-grundformen)
+ist inzwischen in dieselbe Profilvervollständigung eingebunden. Die
+[aktuelle API](M5_API.md) beschreibt Darstellung und technische Auswahlpolitik.
 Keine Auswahlpolitik ist als empirisch kalibrierte Namensverteilung zu lesen.
 
 ## 1. Profil und Generierungsanfrage bleiben getrennt
@@ -38,7 +41,7 @@ Ein langes Phonem und eine Affrikate bekommen dadurch keine zusätzlichen Plätz
 | --- | --- |
 | Exakt `n` Silben | Ausschließlich diese Länge; kein Kürzen bei fehlendem Treffer. |
 | Inklusiver Bereich `min..max` | Nur innerhalb dieses Bereichs; unzulässige Längen werden nicht ausgewählt. |
-| Keine Längenangabe | Noch offen: künftig variable Länge ohne versteckte feste Maximalzahl; kein erfundener Standardwert im endlichen Sampler. |
+| `Automatic` ohne numerische Längenvorgabe | Aus dem festen Grundform-Längenprofil auswählen; kein versteckter Maximalwert. |
 
 Die Silbenzahlen sind positiv; ein umgekehrter oder außerhalb dieses
 Wortmodells liegender Bereich wird diagnostiziert, nicht still korrigiert.
@@ -46,29 +49,127 @@ Eine feste Betonung auf der zweiten Silbe macht eine Einsilbenanfrage
 unvereinbar, nicht das Sprachprofil ungültig. Ein Bereich kann dagegen andere
 realisierbare Längen enthalten.
 
-Für die fehlende Längenangabe empfehle ich keine feste Zahl wie „immer zwei
-Silben“ und keinen erfundenen Standarddeckel. Stattdessen werden mögliche
-Wortabschlüsse und mögliche Fortsetzungen als Auswahlmöglichkeiten des
-produktiven Wortgraphen betrachtet. Ihre Verzweigung erzeugt eine **technische
-Längenverteilung**, keine Behauptung über natürliche Namen.
+### Längenprofil für Grundformen
 
-Bei einem endlichen produktiven Graphen mit erreichbaren Abschlüssen und
-positiven Auswahlchancen kann eine solche zufällige Fortsetzung mit
-Wahrscheinlichkeit eins enden. Daraus folgt weder eine feste Laufzeit noch eine
-Garantie für eine beliebige fehlerhafte Auswahlquelle. Ein explizites
-Arbeitsbudget darf abbrechen; sein Ende ist kein Unmöglichkeitsnachweis.
-Die konkrete Graph- und Ressourcenstrategie ist vor der Umsetzung zu bestätigen.
+**Vereinbarte Richtung; Silbenzahlprofil jetzt implementiert:** Typische
+Grundwortlängen beziehungsweise Wortmuster gehören zum zusammenhängenden
+Sprachentwurf. Vollständige Wortmuster sind noch ein weiterer Ausbau. Sie
+werden nicht für jeden Namen neu gewählt und nicht durch eine universelle
+Abschlusswahrscheinlichkeit ersetzt. Anatomie bleibt die einzige fachliche
+Pflichteingabe; typische Grundwortlängen lassen sich aus ihr nicht eindeutig
+ableiten.
+
+Mit **Grundformen** sind hier zunächst die ohne weitere Wortbildungsanalyse
+erzeugten M5-Formen gemeint. Das sind noch keine Lexikoneinträge mit Bedeutung,
+keine festgestellte Wortart und kein ausgearbeitetes Morphemmodell. Ein solches
+Profil darf später nicht ungeprüft alle Komposita oder flektierten Wörter
+beschränken; deren Aufbau gehört zu M6.
+
+Drei Bedeutungen bleiben getrennt:
+
+| Information | Wirkung | Was daraus nicht folgt |
+| --- | --- | --- |
+| Harte Grundformbeschränkung und bestehende M3/M4-Regeln | Schränken die zulässigen Formen im angegebenen Geltungsbereich ein. | Eine seltene Länge ist deshalb noch nicht verboten. |
+| Typische Längen oder bevorzugte Wortmuster | Steuern die Auswahl unter zulässigen Möglichkeiten. | Eine Liste häufiger Längen ist keine vollständige Liste erlaubter Längen. |
+| Exakte Länge oder Bereich einer Generierungsanfrage | Schränkt diesen Auftrag zusätzlich ein. | Das Sprachprofil wird weder neu entworfen noch still gelockert. |
+
+Fehlende Angaben werden nach dem [M1-Vertrag](M1_VERTRAG.md) ergänzt: Bekannte
+Fakten bleiben erhalten, fehlende Einträge sind nicht null, und eine bekannte
+vollständige Sammlung wird nicht geöffnet. Dabei zählt die bezeichnete
+Information: Eine vollständige Liste **bevorzugter** Längen ist noch keine
+vollständige Liste **erlaubter** Längen. Eine vollständige gültige Beschreibung
+wird geprüft, nicht erneut zufällig entworfen. Das Ergebnis soll ein festes
+Profil mit nachvollziehbaren vorgegebenen, abgeleiteten und technisch gewählten
+Angaben sein. Dafür braucht der Aufrufer keinen zusätzlichen Eingabemodus.
+
+**Künstliches Beispiel:** In der Referenzsprache G können zwei- und dreisilbige
+Grundformen bevorzugt werden. Das verbietet weder einen Einsilber noch eine
+17-silbige Form. Erst eine ausdrücklich bekannte Grundformgrenze oder eine
+andere tatsächliche Regel schließt eine Länge aus. Weder diese Präferenz noch
+die Beispielsilbenzahlen sind Bibliotheksdefaults.
+
+### Umgesetzte Auswahl
+
+Der erste Ausbau verwendet Präferenzen über **Silbenzahlen**. Bevorzugte
+vollständige Wortschablonen können später über die bestehenden Phoneme,
+Klassen und M3-Muster angebunden werden; eine zweite Phonotaktik oder fertige
+Wortliste wird daraus nicht.
+
+Die implementierte Gewichtseinheit ist **eine Länge**, nicht jede einzelne
+Wortform dieser Länge:
+
+1. Mit harten Grundformregeln, M3/M4 und der Anfrage vereinbare Längen bestimmen.
+2. Unter diesen Längen nach dem festen Längenprofil auswählen.
+3. Innerhalb der Länge zulässige Wortformen mit der bestehenden
+   Unterscheidung beschrifteter Pfade und überlappender Analysen auswählen.
+4. Aussprache und Schreibung prüfen; Namensgleichheit und Ausschlüsse anwenden.
+
+Eine Länge mit mehr möglichen Wörtern erhält dadurch nicht allein wegen ihrer
+höheren Kapazität mehr Längengewicht. Ausschlüsse, Schriftkollisionen und Auswahl
+ohne Zurücklegen können die Zusammensetzung einer fertigen Liste dennoch
+verändern; relative Gewichte versprechen keine exakten Ausgabequoten.
+
+Wenn keine harte Obergrenze bekannt ist, schneidet eine endliche Liste
+bevorzugter Längen den Rest nicht durch fehlende Einträge ab. Die implementierte
+Familie kombiniert einzelne relative Längenmassen mit einem geometrischen Rest.
+Einzelmassen ersetzen die Restmasse derselben Länge. Die dokumentierte
+technische Ergänzung ist Restskala 1 und Fortsetzungschance 1/2; sie wird im
+Profil gespeichert, nicht pro Name neu gewählt. Das ist keine empirische
+Verteilung und keine universelle sprachliche Stopprate. Andere vorgegebene
+Parameter bleiben erhalten. Die genaue [Formel und Informationssemantik](M5_API.md#längenprofil-fakten-offene-teile-und-technische-ergänzung)
+stehen in der API-Referenz.
+
+Der automatische Sampler bestimmt die schließlich periodischen zulässigen
+Längen aus dem gemeinsamen M3/M4-Graphen und normiert die verbleibenden Massen.
+Nullgewichte schließen eine Länge ausdrücklich aus der Auswahlpolitik aus,
+auch bei einer exakten Anfrage, ohne sie als gewöhnliches M4-Wort zu verbieten.
+Es gibt weder einen festen Zähldeckel noch eine Gleichverteilung über unendlich
+viele Längen.
+
+„Wort beenden oder weiterbauen“ ist damit eine mögliche Betrachtung der
+technischen geometrischen Restwahl, nicht die sprachliche Begründung. Positive
+Chancen versprechen keine feste Laufzeit und keine Terminierung mit einer
+beliebigen fehlerhaften Auswahlquelle. Ein Arbeitsbudget darf abbrechen;
+sein Ende ist kein Kapazitäts- oder Unmöglichkeitsnachweis.
+
+### Quellenbezug und Grenzen
+
+Die folgenden geprüften Stellen motivieren die Trennung von Grundformen,
+Wortbildung und technischer Auswahl, aber keine universellen Zahlenwerte:
+
+- [Lalűta, §17.1](https://silvermunbit.github.io/html/la/laluta.html#17_1):
+  Einfache Begriffe werden neu gebildet, komplexere unter anderem durch
+  Ableitung und Zusammensetzung. Das liefert keine gemessene Längenverteilung.
+- [Paimaõ: My first conlang was uhhhh, etwa 14:07](https://www.youtube.com/watch?v=WK3FVKY3t0w&t=847s):
+  Überlange Zusammensetzungen motivieren zusätzliche einsilbige
+  Kompositionsstämme. Das ist seine konkrete, selbst kritisch besprochene
+  Wortbildungsentscheidung, keine allgemeine Einsilbigkeitsregel. Grundlage ist
+  die Transkriptstelle, keine neue vollständige audiovisuelle Sichtung.
+- [Gen-Hilfe, „The controls“ und „Don't be cheap!“](https://www.zompist.com/genhelp.html):
+  Der Einsilberanteil ist einstellbar; lange Zufallsformen sollen nicht
+  wahllos unabhängige Wurzeln ersetzen. Wortbildung bleibt ein eigener Schritt.
+- [Lexifer, „Words“ und „Macros“](https://lingweenie.org/conlang/lexifer.html),
+  Dokumentation mit Changelog-Version 3.0:
+  Wortschablonen werden unterschiedlich häufig gewählt; sehr kurze und sehr
+  lange Formen können beide seltener sein. Die dokumentierte Zipf-Auswahl ist
+  eine Werkzeugpolitik, kein Nachweis einer universellen Silbenzahlverteilung.
+
+Die Werkzeugdokumentationen wurden gelesen, die Programme nicht ausgeführt.
+Die Richtung des Längenprofils ist unsere daraus abgeleitete und besprochene
+Entwurfsentscheidung. Konkrete Wahrscheinlichkeiten wurden nicht aus diesen
+Quellen oder allein aus Anatomie gewonnen.
 
 ## 3. Auswahlhäufigkeiten sind keine Sprachregeln
 
 **Umgesetzte technische Basis:** zufällige Permutationen unterschiedlicher
 Silbenformen, Phonem- und Prosodiedomänen in einer verzögerten Tiefensuche;
-aktive realisierbare Längen werden ausgewählt. Es gibt noch keine
-konfigurierbaren Gewichte und **keine Gleichverteilung fertiger Wörter oder
-Namensschreibungen**. Verzweigung und Präfixreihenfolge beeinflussen die Ausgabe.
+aktive realisierbare Längen werden nach ihren Profilgewichten ausgewählt.
+Konfigurierbare Längengewichte sind implementiert; Silbenformgewichte noch
+nicht. Es gibt **keine Gleichverteilung fertiger Wörter oder Namensschreibungen**. Verzweigung und Präfixreihenfolge beeinflussen die Ausgabe.
 
-Eine erste Gewichtserweiterung kann sich auf die bereits typisierten
-`SyllableShape`s beziehen. Dabei gilt als Vorschlag:
+Für die Wortauswahl innerhalb einer Länge können zusätzliche Gewichte auf den
+bereits typisierten `SyllableShape`s liegen. Sie ersetzen nicht das Gewicht
+der Silbenzahl. Dabei gilt als Vorschlag:
 
 - Ein positives relatives Gewicht bevorzugt zulässige Möglichkeiten; es darf
   keine verbotene Position, Harmonie oder M4-Unvereinbarkeit legalisieren.
@@ -80,9 +181,10 @@ Eine erste Gewichtserweiterung kann sich auf die bereits typisierten
   diagnostiziert, nicht geklemmt oder unbemerkt zu null gemacht.
 
 Der vorhandene [Weight-Typ](src/weights.rs) prüft einzelne endliche,
-nichtnegative Werte. Er implementiert noch keine Verteilung und löst weder
-Summenüberlauf noch die Behandlung überlappender Muster. Gewichtseinheit und
-konkreter numerischer Auswahlalgorithmus sind deshalb noch abzustimmen.
+nichtnegative Werte. Die [Längenauswahl](src/language/system/sampling/selection.rs)
+kombiniert diese Massen inzwischen logarithmisch und behandelt auch sehr kleine
+positive Komponenten. Für zusätzliche Silbenformgewichte bleiben Bezugsobjekt,
+Überlappungssemantik und konkrete Einbindung noch abzustimmen.
 
 ## 4. Was als unterschiedliches Ergebnis zählt
 
@@ -186,10 +288,10 @@ Form abschließend in M3/M4. Sie baut nicht den vollständigen produktiven Graph
 aller Wortvarianten im Voraus auf. Ein gemeinsames Arbeitsbudget erfasst
 Vorprüfung und Auswahl; die genaue Politik ist in M5_API.md beschrieben.
 
-Bei noch nicht implementierter unbegrenzter Länge müssen produktive Zyklen,
-Abschlüsse und Namensgleichheit zusätzlich behandelt werden. Auch dort darf ein
-Budgetende nicht als Kapazitätsbeweis erscheinen. Es wird kein gleichverteilter
-Sampler über unendlich viele Wörter behauptet.
+Die automatische Auswahl analysiert inzwischen auch produktive Zyklen und
+Abschlüsse ohne numerischen Längenbereich. Sie verwendet denselben endlichen
+Wortiterator pro ausgewählter Länge. Ein Budgetende ist kein Kapazitätsbeweis;
+eine Gleichverteilung über unendlich viele Wörter wird nicht behauptet.
 
 ## 7. Unabhängige kleine Referenzsprachen
 
@@ -214,11 +316,12 @@ Das widerlegt nicht K als Sprache.
 
 ## 8. Abnahmefälle und Nachweise
 
-Der endliche Umfang ist inzwischen in [23 Vertragsprüfungen](tests/sampling_contracts.rs)
-umgesetzt und ausgeführt. Bei M5-12 ist die kontrollierte Grundauswahl geprüft;
-konfigurierbare Formgewichte sind weiterhin offen. Automatische unbegrenzte
-Länge wird durch diese Fälle nicht als implementiert ausgegeben. Zahlen sind
-Fixtureeigenschaften, keine allgemeinen Grenzen.
+Die bisherigen endlichen Fälle und der Längenprofil-Ausbau sind inzwischen in
+[39 Sampler-Vertragsprüfungen](tests/sampling_contracts.rs) umgesetzt und ausgeführt,
+ergänzt um fünf numerische Unitprüfungen und einen erweiterten M4-Profilvertrag.
+Bei M5-12 sind kontrollierte Grundauswahl und Längengewichte geprüft;
+konfigurierbare Silbenformgewichte bleiben offen. Zahlen sind Fixtureeigenschaften,
+keine allgemeinen Grenzen.
 
 | Fall | Kontrollierte Anfrage | Erwartung / abgefangener Fehler |
 | --- | --- | --- |
@@ -239,6 +342,25 @@ Fixtureeigenschaften, keine allgemeinen Grenzen.
 | M5-15 | Vergleichskanonisch gleiche Schreibungen und Ausschlüsse aus vorherigem Aufruf. | Vorgeschlagene NFC-Gleichheit und anfragebezogene Ausschlüsse einhalten, Profil nicht verändern. |
 | M5-16 | Mehrere Wörter aus demselben Profil, anschließend erneute Profilprüfung. | Inventar, Regeln und ursprüngliche Angaben bleiben unverändert; jede Ausgabe ist gegen dieses Profil geprüft. |
 
+### Zusätzliche Abnahmefälle für das Längenprofil
+
+**Jetzt durch Laufzeitprüfungen abgedeckt.** Die Sollwerte folgen aus den
+angegebenen Profilfakten, kontrollierten Auswahlquellen und den kleinen
+Referenzsprachen, nicht aus akzeptierten Samplerausgaben oder zufälligen
+Häufigkeitsmessungen. Hinzu kommen Fälle für einzeln unbekannte Grenzen und
+Restparameter, extreme Gewichte und M4-abhängige periodische Längen.
+
+| Fall | Unabhängig vorgegebene Situation | Erwartung / abgefangener Fehler |
+| --- | --- | --- |
+| M5-L01 | G, bevorzugt zwei und drei Silben, keine harte Grundformobergrenze. | Einsilber und 17-silbige Formen bleiben zulässig und bei positiver Auswahlmasse erreichbar; Präferenz wird nicht zum versteckten Deckel. |
+| M5-L02 | G, ausdrücklich nur ein bis drei Silben für Grundformen erlaubt; Anfrage nach vier. | Diagnose für diesen Auftrag, kein Lockern. Die Grundformregel wird nicht automatisch zum Verbot längerer späterer Komposita. |
+| M5-L03 | Teilbeschreibung mit bekannten relativen Längengewichten und offenen weiteren Einträgen. | Bekannte Verhältnisse bleiben erhalten, offene Einträge werden nicht als null gelesen; Ergänzungen sind nachvollziehbar. |
+| M5-L04 | K, bekannte positive Gewichte 1 für eine und 9 für zwei Silben. | Nur eine Silbe ist realisierbar. Hohes Gewicht erlaubt nicht die verbotene Grenze `/t.t/` und verändert K nicht. |
+| M5-L05 | G, vollständig vorgegebene Längenauswahl aus einer oder drei Silben mit gleichen Gewichten. | Die erste Längenwahl wird nicht durch vier gegenüber 64 Wortmöglichkeiten verzerrt; keine zusätzliche Auswahlmasse durch überlappende Muster. |
+| M5-L06 | Mehrere automatische Aufrufe auf demselben vervollständigten Profil. | Längenprofil und ursprüngliche Fakten bleiben gleich; keine neue Sprachpräferenz pro Name. |
+| M5-L07 | Ausdrücklich leere vollständige Grundformdomäne. | Nicht als fehlend auffüllen; fehlende Generierungsmöglichkeit passend diagnostizieren, nicht als anatomische Unmöglichkeit ausgeben. |
+| M5-L08 | Arbeitsbudget endet bei noch offenen weiteren Längen. | Gültige Teilergebnisse behalten, kein angeblicher endlicher Kapazitätsnachweis und kein versteckter Längendeckel. |
+
 ## 9. Nächster Umsetzungsschnitt
 
 Der endliche Sampler ist jetzt Teil der Produktionsbibliothek und verwendet
@@ -248,10 +370,18 @@ zwischen Wort- und Namenslisten haben Laufzeitnachweise. Eine gezielte
 Negativkontrolle erkannte den Fehler, phonemische statt geschriebene Identität
 für Namensduplikate zu verwenden.
 
-**Als Nächstes offen:** automatische variable Länge ohne angegebene Obergrenze,
-konfigurierbare Gewichtseinheit und numerisch robuste Verteilung sowie
-praktische Bewertung für eine konkrete Lesergruppe. Der erste endliche Schnitt
-macht den gesamten M5-Meilenstein noch nicht vollständig.
+Das Grundform-Längenprofil ist jetzt in die M1-konforme Profilvervollständigung
+und die automatische Auswahl eingebunden. Die genaue technische Politik,
+Grenzen und Fehlerfälle stehen in [M5_API.md](M5_API.md). Eine Negativkontrolle
+in einer entfernten Kopie bestätigte, dass der neue Längengraph den
+M4-Beobachterzustand nicht verlieren darf: Der erweiterte Profiltest erkannte
+den dadurch falschen Ausschluss gültiger Längen.
+
+**Als Nächstes offen:** gegebenenfalls vollständige Grundwortschablonen und
+Silbenformgewichte abgrenzen sowie erzeugte Namen für eine konkrete Lesergruppe
+bewerten. Empirische Längenpräferenzen werden durch die technische geometrische
+Ergänzung nicht behauptet. M5 ist damit weiterhin kein abgeschlossener
+Natürlichkeits- oder Lesbarkeitsnachweis.
 Native Schrift, kulturelle Namensregeln, Wortbedeutungen und Grammatik sind
 keine stillen Voraussetzungen. Die technische M4-Umschrift bleibt bis zu einer
 eigenen Bewertung kein Lesbarkeitsnachweis.

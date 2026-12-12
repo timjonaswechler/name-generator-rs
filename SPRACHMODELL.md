@@ -87,14 +87,15 @@ verdeckt werden. Zu beschreiben sind die sprachlichen Eigenschaften und ihre
 Abhängigkeiten sowie das Ableiten und Ergänzen fehlender Information – nicht
 feste Zuständigkeiten zwischen dem Aufrufer und diesem Projekt.
 
-Weiche Präferenzen und gewichtete Zufallswahl bleiben mögliche Entwurfsmittel.
-Ihre konkrete Form und ihre Gewichte sind noch nicht beschlossen; eine manuelle
-Dreistufenauswahl pro Eigenschaft ist keine Voraussetzung des gewünschten Ablaufs.
+Weiche Präferenzen und gewichtete Zufallswahl bleiben von Gültigkeitsregeln
+getrennt. Für M5-Längen ist inzwischen eine begrenzte technische Familie
+implementiert; weitere Entwurfspräferenzen und empirische Gewichte bleiben
+offen. Eine manuelle Dreistufenauswahl pro Eigenschaft ist keine Voraussetzung.
 
-Der [M1-Vertrag](M1_VERTRAG.md) konkretisiert die Bedeutung fehlender und
-vorhandener Information, die Abhängigkeiten und die Laufzeit-Abnahmefälle.
-Sein Spezifikationsanteil ist abgeschlossen; ein funktionierender
-Vervollständigungs-Generator ist damit noch nicht implementiert.
+Der [M1-Vertrag](M1_VERTRAG.md) konkretisiert fehlende und vorhandene Information,
+Abhängigkeiten und Abnahmefälle. Im begrenzten [M2–M4-Umfang](M4_API.md) und für
+die [M5-Längenprofile](M5_API.md) existiert inzwischen eine integrierte
+Vervollständigungsoperation; eine unbegrenzte Solverzusage folgt daraus nicht.
 
 ## 2. Zwei verschiedene Entwurfsaufgaben
 
@@ -157,6 +158,7 @@ Die Bezeichnungen sind fachliche Platzhalter, keine beschlossenen Rust-Typen.
 | Sprachliches Phonem | Sprachlokale Identität und Organisation bedeutungsunterscheidender Kontraste; mit kanonischer und gegebenenfalls kontextabhängiger Aussprache. Nicht mit einer globalen `SoundId` gleichsetzen. |
 | Lautklasse | Mitglieder oder Auswahl über Merkmale; etwa Stopps, Liquide oder sprachspezifische Harmoniegruppen. Einzelne Phoneme müssen weiterhin direkt referenzierbar bleiben. |
 | Phonotaktik | Silbenformen, Rollen, Klassenmuster, Positionsbeschränkungen und Regeln über Silbengrenzen hinweg. |
+| Grundform-Längenprofil | Sprachspezifische harte Grenzen und relative Silbenzahlpräferenzen für zunächst unanalysierte M5-Grundformen; implementiert. Vollständige Wortmuster und spätere Wortbildung bleiben weiterer Umfang. |
 | Sonoritätsprofil | Arbeitsrangfolge über Klassen und die darauf bezogenen Beschränkungen; kein absoluter Messwert an jedem IPA-Zeichen. |
 | Ausspracheprozess | Bedingungen, Kontext und resultierende physische Laute beschreiben. Allophone werden nicht automatisch zu zusätzlichen Phonemen. |
 | Prosodie | Dauer, Betonung und Ton mit sprachlichen Verwendungsregeln und anatomischen Fähigkeitsgrenzen. |
@@ -281,6 +283,30 @@ kenntlich gemacht.
 - Silbeninterne Regeln und Übergänge zwischen Silben getrennt prüfen. Ein
   Wort ist nicht automatisch gültig, weil seine Silben einzeln gültig sind.
 
+### Grundformlängen
+
+Als Richtung ist ein **Längenprofil pro Sprache** vereinbart, nicht eine neue
+Längenpräferenz pro Name. Anatomie bleibt die einzige fachliche Pflichteingabe;
+bekannte Längenangaben werden erhalten und fehlende passend ergänzt. Eine
+häufige Länge ist keine Pflichtlänge, eine seltene Länge kein Verbot. Eine
+vollständige Liste bevorzugter Längen schließt andere Längen nicht allein
+durch deren Fehlen aus.
+
+Der [M5-Entwurf](M5_ENTWURF.md#längenprofil-für-grundformen) erklärt die fachliche
+Abgrenzung; die [API](M5_API.md) setzt inzwischen Silbenzahlpräferenzen,
+verschachtelte Teilinformation und automatische Auswahl unter den tatsächlich
+zulässigen Längen um. Es gibt keine versteckte globale Maximalzahl. Das gilt
+zunächst für unanalysierte Grundformen, nicht pauschal für spätere Komposita
+oder flektierte Wörter.
+
+Einzelne Längengewichte und ein geometrischer Rest bilden die implementierte
+technische Familie. Fehlende Restparameter werden deterministisch mit Skala 1
+und Fortsetzungschance 1/2 ergänzt und im Profil gespeichert. Das ist keine
+behauptete natürliche Längenverteilung; bekannte Parameter werden nicht ersetzt.
+Eine ausdrücklich ausgeschlossene Auswahlmasse bleibt auch bei einer exakten
+Anfrage ausgeschlossen, ohne das entsprechende M4-Wort sprachwidrig zu machen.
+Vollständige Wortmuster, Silbenformgewichte und empirische Kalibrierung bleiben offen.
+
 ### Harmonie und Aussprache
 
 - Welche Harmonieeigenschaften sind überhaupt Teil einer Sprache, etwa
@@ -349,15 +375,19 @@ inzwischen als integrierte Laufzeitoperation umgesetzt.
 4. **Endliches M5 weiterverwenden:** der [Sampler](M5_API.md) erzeugt auf einem
    festen Profil Wortformen und unterschiedliche Namensschreibungen. Verschiedene
    Wortpfade bleiben erhalten; ein Wortzeuge allein ist weiterhin kein Sampler.
-5. **M5 ausbauen:** automatische variable Länge ohne vorgegebenen Höchstwert,
-   konfigurierbare Häufigkeiten und die Bewertung für eine konkrete Lesergruppe
-   abstimmen. Der erste endliche Schnitt schließt den ganzen Meilenstein nicht ab.
+5. **M5 weiterverwenden und ausbauen:** das Grundform-Längenprofil wird jetzt
+   unter M1 vervollständigt und für automatische Auswahl ohne versteckte globale
+   Maximalzahl verwendet. Weitere Wortmuster, Silbenformgewichte und die Bewertung
+   für eine konkrete Lesergruppe bleiben abzustimmen; die technische Basis ist
+   kein Natürlichkeitsnachweis.
 
 Die konkreten technischen M2–M4-Politiken sind in ihren API-Referenzen
 festgehalten, nicht als universelle Standardinventare oder empirische Gewichte.
 M5 implementiert jetzt exakte/endliche Silbenanfragen, Eindeutigkeit nach
 wirklicher Schreibung und nachvollziehbare Erschöpfungs-/Budgetdiagnosen.
-Automatische unbegrenzte Längenwahl und konfigurierbare Häufigkeiten bleiben offen.
+Längenprofile, automatische Auswahl ohne Bereichsvorgabe und relative
+Längengewichte sind jetzt Laufzeitverhalten im dokumentierten Umfang.
+Weitergehende Formgewichte und empirische Verteilungen bleiben offen.
 Es gibt keine neue Seed-Garantie oder versteckte Silbenzahlgrenze. Eine ungültige
 Form darf nicht als erfolgreicher Ausweg erscheinen.
 
@@ -382,6 +412,14 @@ spezifiziert.
   Abschnitte 2 und 4: Klassenbeschränkungen und Grenzen typologischer Zusammenhänge.
 - [PHOIBLE FAQ](https://phoible.org/faq): Unterschiede zwischen Beschreibungen und
   Anforderungen an die Auswahl einer Datenstichprobe.
+
+### Ergänzende Quellen zum Längenprofil
+
+Der [M5-Quellenbezug](M5_ENTWURF.md#quellenbezug-und-grenzen) hält die geprüften
+Lalűta-Wortbildungsregeln sowie die Dokumentationen von Gen und Lexifer fest.
+Sie motivieren die Trennung von Grundformen, Wortbildung und Auswahlpräferenzen;
+eine universelle Längenverteilung wurde daraus nicht nachgewiesen. Die
+Werkzeuge wurden für diese Recherche nicht ausgeführt.
 
 ### Besprochene Videos
 

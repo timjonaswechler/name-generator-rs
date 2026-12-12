@@ -445,6 +445,7 @@ fn compile(
         tone: policy.tone.clone(),
         notation,
         spelling,
+        lengths: LengthProfile::complete(&d.lengths)?,
     }))
 }
 pub(super) fn minimum(rule: &StressRule) -> Result<usize, ProfileError> {
@@ -501,6 +502,7 @@ pub(super) fn complete<R: Rng + ?Sized>(
     rng: &mut R,
     options: ProfileOptions,
 ) -> Result<CompletedLanguage, ProfileError> {
+    LengthProfile::complete(&d.lengths)?;
     let mut phonology = d.phonology.clone();
     for (id, rule) in &d.timing.entries {
         if let TimingRule::Scalar { allowed, .. } = rule {
@@ -602,8 +604,12 @@ pub(super) fn complete_inventory<R: Rng + ?Sized>(
                 minimum: minimum(&plan.stress)?,
                 goal: None,
             };
+            let basic = lengths::BasicMonitor {
+                inner: monitor,
+                allowed: plan.lengths.allowed(),
+            };
             let witness =
-                crate::phonotactics::find_observed(rules, i, WordQuery::Any, budget, &monitor)?;
+                crate::phonotactics::find_observed(rules, i, WordQuery::Any, budget, &basic)?;
             let word = realize::word(
                 plan.clone(),
                 WordDescription {
@@ -720,6 +726,7 @@ pub(super) fn snapshot(p: &CompletedLanguage) -> LanguageDescription {
             mappings: table(p.plan.spelling.mappings.clone()),
             prosody: p.plan.spelling.prosody.clone(),
         },
+        lengths: p.plan.lengths.to_draft(),
         contrast_evidence: p.source.contrast_evidence.clone(),
     }
 }

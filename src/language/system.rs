@@ -9,9 +9,15 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 mod complete;
+pub mod lengths;
 mod realize;
 pub mod sampling;
 mod spelling;
+
+pub use lengths::{
+    ContinuationProbability, LengthDomain, LengthDomainDraft, LengthMaximum, LengthProfile,
+    LengthProfileDraft, LengthRest, LengthRestDraft,
+};
 
 use crate::anatomy::speaker::SpeakerAnatomy;
 use crate::phonology::{system::*, SoundCatalog};
@@ -102,6 +108,8 @@ pub struct LanguageDescription {
     pub tone: ToneDraft,
     pub notation: PhonemeTable<String>,
     pub spelling: SpellingDraft,
+    /// Basic-form constraints/preferences; missing facts use an explicit technical completion.
+    pub lengths: LengthProfileDraft,
     /// Optional independently supplied frames for otherwise unresolved shared canonicals.
     pub contrast_evidence: Vec<ContrastEvidence>,
 }
@@ -212,6 +220,7 @@ struct Plan {
     tone: ToneRules,
     notation: BTreeMap<PhonemeId, String>,
     spelling: PhonemicSpelling,
+    lengths: LengthProfile,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PhonemicSpelling {
@@ -329,6 +338,9 @@ impl CompletedLanguage {
     }
     pub fn spelling(&self) -> &PhonemicSpelling {
         &self.plan.spelling
+    }
+    pub fn lengths(&self) -> &LengthProfile {
+        &self.plan.lengths
     }
     pub fn notation(&self) -> &BTreeMap<PhonemeId, String> {
         &self.plan.notation

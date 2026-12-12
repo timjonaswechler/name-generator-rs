@@ -1,3 +1,6 @@
+mod lengths;
+pub(crate) use lengths::{observed_lengths, LengthSet};
+
 use super::validate::{self, Edge};
 use super::*;
 use std::collections::VecDeque;

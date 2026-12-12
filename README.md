@@ -40,13 +40,13 @@ cargo run --locked --example profile
 
 Das Beispiel zeigt Anatomie-only-Vervollständigung und anschließend `/ˈpaːn.ka/` → `[ˈpaːŋ.ka]` → `paanka` für ein ausdrücklich vorgegebenes Regelset. API, Informationssemantik, Auswahlpolitik und Grenzen stehen in [M4_API.md](M4_API.md). Wort-/Namenssampling bleibt M5; automatische Schreibung ist noch kein Lesbarkeitsnachweis.
 
-Der erste **M5-Sampler** erzeugt jetzt Wortformen und Namenslisten für exakte Silbenzahlen oder endliche Silbenbereiche:
+Der **M5-Sampler** erzeugt Wortformen und Namenslisten für exakte Silbenzahlen, endliche Bereiche oder automatische Längen aus einem festen Grundform-Längenprofil:
 
 ```sh
 cargo run --locked --example names
 ```
 
-Namensduplikate werden nach der tatsächlichen Schreibung des Profils verglichen, nicht durch pauschales Entfernen von Betonung. Innerhalb eines Aufrufs werden Wortformen ohne Zurücklegen durchlaufen; ein zu kleiner Namensraum und ein Budgetende bleiben unterscheidbar. Details und noch offene automatische Längenwahl stehen in [M5_API.md](M5_API.md). Das ist kein Nachweis natürlicher oder kulturell passender Namen.
+Namensduplikate werden nach der tatsächlichen Schreibung des Profils verglichen, nicht durch pauschales Entfernen von Betonung. Innerhalb eines Aufrufs werden Wortformen ohne Zurücklegen durchlaufen; ein zu kleiner Namensraum und ein Budgetende bleiben unterscheidbar. Harte Grundformgrenzen, relative Längengewichte und eine ausdrücklich dokumentierte technische Restverteilung werden gemeinsam im Profil vervollständigt. Automatische Auswahl verwendet keinen versteckten Maximalwert. Details und Grenzen stehen in [M5_API.md](M5_API.md). Das ist kein Nachweis natürlicher oder kulturell passender Namen.
 
 ## Beispiele und Entwürfe
 

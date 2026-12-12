@@ -6,6 +6,7 @@ use name_generator::language::system::{
 use name_generator::phonology::{system::*, SoundCatalog};
 use name_generator::phonotactics::*;
 use name_generator::prosody::{Duration, StressRule};
+use name_generator::weights::Weight;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 use std::collections::BTreeMap;
@@ -79,6 +80,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .collect(),
             ids: None,
         },
+        // Explicit preferences, not a hard two/three-syllable restriction.
+        lengths: LengthProfileDraft {
+            weights: [(2, Weight::try_from(3.0)?), (3, Weight::try_from(7.0)?)].into(),
+            ..Default::default()
+        },
         stress: Some(StressRule::None),
         tone: ToneDraft {
             presence: Some(Presence::Forbidden),
@@ -97,7 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let language = description.complete_with_catalog(&SpeakerAnatomy::human(), &catalog)?;
     let words = language.sample_names_with_rng(
         8,
-        SyllableCount::Range { min: 2, max: 3 },
+        SyllableCount::Automatic,
         &mut ChaCha8Rng::seed_from_u64(7),
         SamplingOptions {
             search_budget: Some(50_000),

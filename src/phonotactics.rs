@@ -3,7 +3,9 @@
 mod complete;
 mod search;
 mod validate;
-pub(crate) use search::{candidate_domains, find_observed, Continuation, Observer};
+pub(crate) use search::{
+    candidate_domains, find_observed, observed_lengths, Continuation, LengthSet, Observer,
+};
 
 use crate::anatomy::speaker::SpeakerAnatomy;
 use crate::phonology::system::*;

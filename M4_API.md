@@ -5,7 +5,8 @@
 phonembezogenen Dauerlizenzen, Betonung, Ton und getrennter Schreibung.
 Die Umsetzung ist **auf den unten beschriebenen nichtkaskadierenden Umfang
 begrenzt**, kein allgemeiner phonologischer Solver. Der darauf aufbauende
-endliche M5-Sampler ist separat in [M5_API.md](M5_API.md) beschrieben.
+M5-Sampler mit endlichen und automatisch gewählten Längen ist separat in
+[M5_API.md](M5_API.md) beschrieben.
 
 ## Einstieg
 
@@ -44,6 +45,13 @@ der neue zusammengesetzte Profiltyp heißt `CompletedLanguage`.
 Phonotaktik, Aussprache, Prosodie und Schreibung dürfen fehlen, teilweise bekannt
 oder vollständig sein. Es gibt keinen Leer-/Teil-/Vollständig-Modus und keine
 zusätzliche Pflicht zur Benennung der Sprache.
+
+Die M5-Erweiterung `LanguageDescription.lengths` wird inzwischen in derselben
+Operation vervollständigt. Sie trennt harte Grundformgrenzen, relative
+Längengewichte und einzeln unbekannte Restparameter. Der normale Wortzeuge
+beachtet bekannte Grundformgrenzen; `complete_word` bleibt dagegen die
+allgemeine M4-Wortprüfung und verbietet nicht pauschal längere Komposita.
+Fakten, technische Ergänzungen und Auswahlsemantik stehen in [M5_API.md](M5_API.md).
 
 - `complete_with_catalog` verwendet einen vorgegebenen physischen Katalog.
 - `complete_with_rng` akzeptiert Auswahlquelle und `ProfileOptions`.
@@ -215,8 +223,8 @@ Die automatische Politik ist ausweisbar, nicht empirisch kalibriert:
 
 Kaskaden auf phonetischer Ausgabe, Tilgung, Epenthese, neue Silbifizierung,
 komplexe Prosodieprozesse, native Schrift und universelle Kontrastanalyse bleiben
-außerhalb dieser Basis. Das endliche [M5-Sampling](M5_API.md) hat eigene Laufzeitprüfungen.
-Automatische unbegrenzte Längenwahl, Zielgruppenlesbarkeit und linguistische
+außerhalb dieser Basis. [M5](M5_API.md) hat inzwischen eigene Laufzeitprüfungen
+für endliche und automatische Längenwahl. Zielgruppenlesbarkeit und linguistische
 Natürlichkeit sind dadurch nicht erledigt.
 
 ## Laufzeitnachweise und M1-Zuordnung

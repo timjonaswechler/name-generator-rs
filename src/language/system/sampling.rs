@@ -1,31 +1,39 @@
-//! Finite M5 sampling. A syllable request never redesigns the language.
+//! M5 sampling with explicit or profile-selected lengths. Requests never redesign the language.
 //!
 //! ```no_run
 //! use name_generator::anatomy::speaker::SpeakerAnatomy;
 //! use name_generator::language::system::{LanguageDescription, sampling::SyllableCount};
 //! let language = LanguageDescription::default().complete(&SpeakerAnatomy::human())?;
-//! // This is a request, not a guarantee of sufficient capacity at these lengths.
-//! let names = language.sample_names(8, SyllableCount::Range { min: 2, max: 3 })?;
+//! // Automatic uses the completed profile; success still depends on capacity/resources.
+//! let names = language.sample_names(8, SyllableCount::Automatic)?;
 //! for name in names { println!("{} [{}]", name.spell()?, name.ipa()); }
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
+mod selection;
 mod stress;
 mod syllables;
 mod walk;
 
 use super::*;
 use crate::phonotactics::Budget;
+use selection::{Pool, Support};
 use unicode_normalization::UnicodeNormalization;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum SyllableCount {
+    /// Choose from this language's fixed basic-form length profile.
+    Automatic,
     Exact(usize),
-    Range { min: usize, max: usize },
+    Range {
+        min: usize,
+        max: usize,
+    },
 }
 impl SyllableCount {
-    fn bounds(self) -> Result<(usize, usize), Failure> {
+    fn bounds(self) -> Result<Option<(usize, usize)>, Failure> {
         let (min, max) = match self {
+            Self::Automatic => return Ok(None),
             Self::Exact(n) => (n, n),
             Self::Range { min, max } => (min, max),
         };
@@ -36,7 +44,7 @@ impl SyllableCount {
                 "positive ordered syllable bounds required",
             ));
         }
-        Ok((min, max))
+        Ok(Some((min, max)))
     }
 }
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,13 +114,6 @@ impl Order {
             items.shuffle(rng);
         }
     }
-    fn index<R: Rng + ?Sized>(self, n: usize, rng: &mut R) -> usize {
-        if self == Self::Ordered || n == 1 {
-            0
-        } else {
-            rng.gen_range(0..n)
-        }
-    }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Target {
@@ -126,55 +127,6 @@ fn charge(b: &mut Budget, path: &str) -> Result<(), Failure> {
     b.step(path).map_err(Into::into)
 }
 
-struct LengthSource {
-    n: usize,
-    walker: Option<walk::Walker>,
-}
-struct Pool {
-    active: Vec<LengthSource>,
-    order: Order,
-}
-impl Pool {
-    fn new(lengths: &[usize], order: Order) -> Self {
-        Self {
-            active: lengths
-                .iter()
-                .map(|n| LengthSource {
-                    n: *n,
-                    walker: None,
-                })
-                .collect(),
-            order,
-        }
-    }
-    fn next<R: Rng + ?Sized>(
-        &mut self,
-        language: &CompletedLanguage,
-        budget: &mut Budget,
-        rng: &mut R,
-    ) -> Result<Option<PronouncedWord>, Failure> {
-        while !self.active.is_empty() {
-            charge(budget, "sampling.lengths")?;
-            let index = self.order.index(self.active.len(), rng);
-            let source = &mut self.active[index];
-            if source.walker.is_none() {
-                source.walker = Some(walk::Walker::new(
-                    language, source.n, self.order, budget, rng,
-                )?);
-            }
-            if let Some(word) = source
-                .walker
-                .as_mut()
-                .unwrap()
-                .next(language, self.order, budget, rng)?
-            {
-                return Ok(Some(word));
-            }
-            self.active.remove(index);
-        }
-        Ok(None)
-    }
-}
 fn lengths(
     language: &CompletedLanguage,
     bounds: (usize, usize),
@@ -184,6 +136,9 @@ fn lengths(
     let mut result = vec![];
     for n in bounds.0.max(minimum)..=bounds.1 {
         charge(budget, "sampling.feasible_lengths")?;
+        if language.lengths().log_weight(n).is_none() {
+            continue;
+        }
         let monitor = realize::Monitor {
             plan: &language.plan,
             minimum,
@@ -221,14 +176,28 @@ fn run<R: Rng + ?Sized>(
             limit: options.search_budget,
             used: 0,
         };
-        let lengths = lengths(language, bounds, &mut budget)?;
+        let support = if let Some(bounds) = bounds {
+            Support::Finite(lengths(language, bounds, &mut budget)?)
+        } else {
+            let monitor = realize::Monitor {
+                plan: &language.plan,
+                minimum: complete::minimum(&language.plan.stress)?,
+                goal: None,
+            };
+            Support::Periodic(crate::phonotactics::observed_lengths(
+                language.model.rules(),
+                language.inventory(),
+                &mut budget,
+                &monitor,
+            )?)
+        };
         let excluded: BTreeSet<String> = options
             .excluded_spellings
             .iter()
             .map(|s| s.nfc().collect())
             .collect();
         // Determine whether there is a real word-form choice before consuming RNG.
-        let mut probe = Pool::new(&lengths, Order::Ordered);
+        let mut probe = Pool::new(support.clone(), Order::Ordered);
         let mut first = None;
         let mut multiple = false;
         while let Some(word) = probe.next(language, &mut budget, rng)? {
@@ -248,7 +217,7 @@ fn run<R: Rng + ?Sized>(
                 out.push(language.complete_word_with_rng(d, rng)?);
             }
         } else {
-            let mut pool = Pool::new(&lengths, Order::Random);
+            let mut pool = Pool::new(support, Order::Random);
             let mut used = BTreeSet::new();
             while out.len() < count {
                 let Some(word) = pool.next(language, &mut budget, rng)? else {
@@ -267,7 +236,7 @@ fn run<R: Rng + ?Sized>(
             Err(Failure::new(
                 SamplingErrorKind::NoCompletion,
                 "sampling.space",
-                "finite requested space contains too few eligible distinct results",
+                "exhausted eligible space contains too few distinct results under the request and length policy",
             ))
         }
     };

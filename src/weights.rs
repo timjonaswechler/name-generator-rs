@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "f64", into = "f64")]
 pub struct Weight(f64);
+// Construction rejects NaN; equality is reflexive (including the two zero signs).
+impl Eq for Weight {}
 impl Weight {
     pub const ONE: Self = Self(1.0);
     pub fn value(self) -> f64 {

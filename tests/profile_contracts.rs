@@ -593,6 +593,22 @@ fn joint_search_does_not_merge_m3_equivalent_but_m4_distinct_prefixes() {
         p("good")
     );
     assert_eq!(m.witness().ipa(), "ka˥.ˈka˥");
+    // The automatic length graph must retain the same M4-distinct prefixes.
+    let generated = m
+        .sample_names_with_rng(
+            3,
+            name_generator::language::system::sampling::SyllableCount::Automatic,
+            &mut ChaCha8Rng::seed_from_u64(7),
+            name_generator::language::system::sampling::SamplingOptions {
+                search_budget: Some(20_000),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(generated.iter().all(|w| w.syllables().len() >= 2
+        && w.syllables()
+            .iter()
+            .all(|s| s.onset[0].phoneme.phoneme == p("good"))));
     assert_eq!(
         m.complete_word(word(vec![
             syl(&["bad"], &["a"], &[]),

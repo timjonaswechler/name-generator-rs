@@ -963,3 +963,548 @@ fn repeated_calls_preserve_profile_and_keep_all_results_revalidatable() {
     assert_eq!(m.to_description(), before);
     assert_eq!(m.witness().ipa(), witness);
 }
+
+fn weight(n: f64) -> name_generator::weights::Weight {
+    n.try_into().unwrap()
+}
+fn finite_lengths(entries: &[(usize, f64)]) -> LengthProfileDraft {
+    LengthProfileDraft {
+        weights: entries.iter().map(|(n, w)| (*n, weight(*w))).collect(),
+        rest: Some(LengthRestDraft::Excluded),
+        ..Default::default()
+    }
+}
+#[test]
+fn length_completion_retains_partial_facts_and_freezes_only_in_snapshots() {
+    let c = SoundCatalog::builtin();
+    let mut d = g(&c);
+    d.lengths.weights = [(2, weight(3.0)), (3, weight(7.0))].into();
+    let facts = d.lengths.clone();
+    let m = build(d, &c);
+    assert_eq!(m.input_facts().lengths, facts);
+    assert_eq!(m.lengths().weights(), &facts.weights);
+    assert_eq!(
+        m.lengths().rest(),
+        &LengthRest::Geometric {
+            continuation: ContinuationProbability::HALF,
+            scale: weight(1.0)
+        }
+    );
+    let snapshot = m.to_description();
+    let rebuilt = build(
+        serde_json::from_str(&serde_json::to_string(&snapshot).unwrap()).unwrap(),
+        &c,
+    );
+    assert_eq!(rebuilt.to_description(), snapshot);
+    let reconsidered = m
+        .reconsider_with_rng([], &mut NoRandom, ProfileOptions::default())
+        .unwrap();
+    assert_eq!(reconsidered.input_facts().lengths, facts);
+    assert_eq!(reconsidered.lengths(), m.lengths());
+}
+#[test]
+fn nested_length_information_keeps_unknown_and_explicit_values_distinct() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    let quarter = ContinuationProbability::try_from(0.25).unwrap();
+    d.lengths.allowed = Some(LengthDomainDraft::Range {
+        min: None,
+        max: Some(LengthMaximum::Inclusive(4)),
+    });
+    d.lengths.rest = Some(LengthRestDraft::Geometric {
+        continuation: Some(quarter),
+        scale: None,
+    });
+    let facts = d.lengths.clone();
+    let m = build(d.clone(), &c);
+    assert_eq!(m.input_facts().lengths, facts);
+    assert_eq!(
+        m.lengths().allowed(),
+        &LengthDomain::Range {
+            min: 1,
+            max: Some(4)
+        }
+    );
+    assert_eq!(
+        m.lengths().rest(),
+        &LengthRest::Geometric {
+            continuation: quarter,
+            scale: weight(1.0)
+        }
+    );
+    d.lengths.allowed = Some(LengthDomainDraft::Range {
+        min: Some(1),
+        max: None,
+    });
+    let unknown = build(d.clone(), &c);
+    d.lengths.allowed = Some(LengthDomainDraft::Range {
+        min: Some(1),
+        max: Some(LengthMaximum::Unbounded),
+    });
+    let explicit = build(d, &c);
+    assert_eq!(unknown.lengths(), explicit.lengths());
+    assert_ne!(
+        unknown.input_facts().lengths.allowed,
+        explicit.input_facts().lengths.allowed
+    );
+}
+#[test]
+fn preferred_lengths_do_not_become_a_hard_upper_bound() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    d.lengths.weights = [(2, weight(20.0)), (3, weight(10.0))].into();
+    let m = build(d, &c);
+    for n in [1, 17, 81] {
+        let out = m
+            .sample_names_with_rng(
+                1,
+                SyllableCount::Exact(n),
+                &mut NoRandom,
+                SamplingOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(out[0].spell().unwrap(), "a".repeat(n));
+        checked(&m, &out);
+    }
+}
+#[test]
+fn basic_form_bounds_do_not_reject_an_ordinary_m4_word() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    d.lengths.allowed = Some(
+        LengthDomain::Range {
+            min: 1,
+            max: Some(3),
+        }
+        .into(),
+    );
+    let m = build(d, &c);
+    assert_eq!(
+        names(&m, 1, SyllableCount::Exact(4)).unwrap_err().kind,
+        SamplingErrorKind::NoCompletion
+    );
+    let s = PhonemicSyllable {
+        onset: vec![],
+        nucleus: vec![PhonemeRef {
+            phonology: m.inventory().id().clone(),
+            phoneme: p("a"),
+        }
+        .into()],
+        coda: vec![],
+    };
+    let ordinary = m
+        .complete_word_with_rng(
+            WordDescription {
+                syllables: vec![s; 4],
+                ..Default::default()
+            },
+            &mut NoRandom,
+        )
+        .unwrap();
+    assert_eq!(ordinary.spell().unwrap(), "aaaa");
+    let all = names(&m, 4, SyllableCount::Automatic).unwrap_err();
+    assert_eq!(all.kind, SamplingErrorKind::NoCompletion);
+    assert_eq!(
+        spellings(&all.partial),
+        ["a", "aa", "aaa"].map(str::to_owned).into()
+    );
+}
+#[test]
+fn impossible_high_weight_lengths_cannot_change_phonotactics() {
+    let c = SoundCatalog::builtin();
+    let mut d = k(&c);
+    d.lengths = finite_lengths(&[(1, 1.0), (2, 9.0)]);
+    let m = build(d, &c);
+    let out = m
+        .sample_names_with_rng(
+            1,
+            SyllableCount::Automatic,
+            &mut NoRandom,
+            SamplingOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(out[0].spell().unwrap(), "tat");
+    let e = m
+        .sample_names_with_rng(
+            2,
+            SyllableCount::Automatic,
+            &mut NoRandom,
+            SamplingOptions::default(),
+        )
+        .unwrap_err();
+    assert_eq!(e.kind, SamplingErrorKind::NoCompletion);
+    assert_eq!(e.partial.len(), 1);
+    assert_eq!(m.lengths().weights()[&2], weight(9.0));
+    checked(&m, &out);
+}
+#[test]
+fn length_weights_do_not_count_the_number_of_words_or_duplicate_analyses() {
+    let c = SoundCatalog::builtin();
+    let mut d = g(&c);
+    d.lengths = finite_lengths(&[(1, 1.0), (3, 1.0)]);
+    let m = build(d.clone(), &c);
+    // Equal length masses: a controlled quarter draw must still reach the four-form length,
+    // rather than being swallowed by the 64-form length's larger word capacity.
+    let a = m
+        .sample_names_with_rng(
+            1,
+            SyllableCount::Automatic,
+            &mut Constant(0xc000_0000_8000_0000),
+            SamplingOptions::default(),
+        )
+        .unwrap();
+    let b = m
+        .sample_names_with_rng(
+            1,
+            SyllableCount::Automatic,
+            &mut Constant(0),
+            SamplingOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(a[0].syllables().len(), 1);
+    assert_eq!(b[0].syllables().len(), 3);
+    let original = names(&m, 68, SyllableCount::Automatic).unwrap();
+    d.phonotactics
+        .onset
+        .patterns
+        .as_mut()
+        .unwrap()
+        .push(PositionPattern::new(vec![one("p")]));
+    let alias = names(&build(d, &c), 68, SyllableCount::Automatic).unwrap();
+    assert_eq!(
+        original
+            .iter()
+            .map(|w| w.spell().unwrap())
+            .collect::<Vec<_>>(),
+        alias.iter().map(|w| w.spell().unwrap()).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        original.iter().filter(|w| w.syllables().len() == 1).count(),
+        4
+    );
+    assert_eq!(
+        original.iter().filter(|w| w.syllables().len() == 3).count(),
+        64
+    );
+    let error = names(&m, 69, SyllableCount::Automatic).unwrap_err();
+    assert_eq!(error.kind, SamplingErrorKind::NoCompletion);
+    assert_eq!(error.partial.len(), 68);
+}
+#[test]
+fn zero_mass_is_an_explicit_policy_exclusion_not_an_invalid_word() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    d.lengths = finite_lengths(&[(1, 0.0)]);
+    let m = build(d, &c);
+    for query in [SyllableCount::Automatic, SyllableCount::Exact(1)] {
+        let error = m
+            .sample_names_with_rng(1, query, &mut NoRandom, SamplingOptions::default())
+            .unwrap_err();
+        assert_eq!(error.kind, SamplingErrorKind::NoCompletion);
+        assert!(error.partial.is_empty());
+    }
+    assert_eq!(
+        m.complete_word_with_rng(m.witness().to_description(), &mut NoRandom)
+            .unwrap()
+            .ipa(),
+        "a"
+    );
+}
+#[test]
+fn invalid_or_explicitly_empty_length_information_is_not_replaced() {
+    let c = SoundCatalog::builtin();
+    for domain in [
+        LengthDomain::Values(BTreeSet::new()),
+        LengthDomain::Values([0].into()),
+        LengthDomain::Range {
+            min: 3,
+            max: Some(2),
+        },
+    ] {
+        let mut d = description(&c, &[("a", "a")]);
+        d.lengths.allowed = Some(domain.clone().into());
+        let error = d
+            .complete_with_rng(
+                &SpeakerAnatomy::human(),
+                &c,
+                &mut NoRandom,
+                ProfileOptions::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.path, "lengths.allowed");
+        assert_eq!(
+            error.kind,
+            if domain == LengthDomain::Values(BTreeSet::new()) {
+                ProfileErrorKind::NoCompletion
+            } else {
+                ProfileErrorKind::Conflict
+            }
+        );
+    }
+    for bad in [0.0, 1.0, -0.1, f64::INFINITY, f64::NAN] {
+        assert!(ContinuationProbability::try_from(bad).is_err());
+    }
+    for json in [
+        r#"{"lengths":{"unexpected":true}}"#,
+        r#"{"lengths":{"weights":{"2":-1}}}"#,
+        r#"{"lengths":{"rest":{"Geometric":{"continuation":1,"scale":1}}}}"#,
+    ] {
+        assert!(serde_json::from_str::<LanguageDescription>(json).is_err());
+    }
+}
+#[test]
+fn automatic_homographs_and_exclusions_use_actual_spelling() {
+    let c = SoundCatalog::builtin();
+    let mut d = g(&c);
+    d.lengths = finite_lengths(&[(1, 1.0)]);
+    d.spelling.mappings.entries.insert(p("i"), "a".into());
+    let m = build(d, &c);
+    let error = names(&m, 3, SyllableCount::Automatic).unwrap_err();
+    assert_eq!(error.kind, SamplingErrorKind::NoCompletion);
+    assert_eq!(
+        spellings(&error.partial),
+        ["pa", "ta"].map(str::to_owned).into()
+    );
+    assert_eq!(
+        m.sample_words_with_rng(
+            4,
+            SyllableCount::Automatic,
+            &mut ChaCha8Rng::seed_from_u64(7),
+            SamplingOptions::default()
+        )
+        .unwrap()
+        .len(),
+        4
+    );
+    let error = m
+        .sample_names_with_rng(
+            2,
+            SyllableCount::Automatic,
+            &mut ChaCha8Rng::seed_from_u64(7),
+            SamplingOptions {
+                excluded_spellings: ["pa".into()].into(),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+    assert_eq!(spellings(&error.partial), ["ta".to_owned()].into());
+}
+#[test]
+fn automatic_length_budget_and_zero_batches_keep_their_distinct_meanings() {
+    let c = SoundCatalog::builtin();
+    let m = build(g(&c), &c);
+    let options = SamplingOptions {
+        search_budget: Some(0),
+        ..Default::default()
+    };
+    assert!(m
+        .sample_names_with_rng(0, SyllableCount::Automatic, &mut NoRandom, options.clone())
+        .unwrap()
+        .is_empty());
+    let e = m
+        .sample_names_with_rng(1, SyllableCount::Automatic, &mut NoRandom, options)
+        .unwrap_err();
+    assert_eq!(e.kind, SamplingErrorKind::SearchExhausted);
+    // Locate the resource boundary without pinning a private step count.
+    let run = |budget| {
+        m.sample_names_with_rng(
+            8,
+            SyllableCount::Automatic,
+            &mut ChaCha8Rng::seed_from_u64(7),
+            SamplingOptions {
+                search_budget: Some(budget),
+                ..Default::default()
+            },
+        )
+    };
+    let mut low = 0usize;
+    let mut high = 1usize;
+    loop {
+        match run(high) {
+            Ok(_) => break,
+            Err(e) => {
+                assert_eq!(e.kind, SamplingErrorKind::SearchExhausted);
+                low = high;
+                high = high.checked_mul(2).unwrap();
+            }
+        }
+    }
+    while high - low > 1 {
+        let mid = low + (high - low) / 2;
+        if run(mid).is_ok() {
+            high = mid
+        } else {
+            low = mid
+        }
+    }
+    assert_eq!(run(high).unwrap().len(), 8);
+    let error = run(low).unwrap_err();
+    assert_eq!(error.kind, SamplingErrorKind::SearchExhausted);
+    assert!(!error.partial.is_empty() && error.partial.len() < 8);
+    checked(&m, &error.partial);
+}
+#[test]
+fn automatic_calls_preserve_language_facts_and_cover_more_than_one_length() {
+    let c = SoundCatalog::builtin();
+    let mut d = g(&c);
+    d.lengths.weights = [(2, weight(3.0)), (3, weight(7.0))].into();
+    let m = build(d, &c);
+    let source = m.input_facts().clone();
+    let snapshot = m.to_description();
+    let profile = m.lengths().clone();
+    let out = names(&m, 20, SyllableCount::Automatic).unwrap();
+    checked(&m, &out);
+    assert!(
+        out.iter()
+            .map(|w| w.syllables().len())
+            .collect::<BTreeSet<_>>()
+            .len()
+            > 1
+    );
+    assert_eq!(m.input_facts(), &source);
+    assert_eq!(m.to_description(), snapshot);
+    assert_eq!(m.lengths(), &profile);
+}
+#[test]
+fn hard_basic_form_requirements_participate_in_profile_completion() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    d.lengths.allowed = Some(LengthDomain::Values([3].into()).into());
+    let m = build(d.clone(), &c);
+    assert_eq!(m.witness().syllables().len(), 3);
+    let out = m
+        .sample_names_with_rng(
+            1,
+            SyllableCount::Automatic,
+            &mut NoRandom,
+            SamplingOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(out[0].spell().unwrap(), "aaa");
+    d.stress = Some(StressRule::Fixed {
+        edge: WordEdge::Start,
+        offset: 16,
+        allow_secondary: false,
+    });
+    assert_eq!(
+        d.complete_with_catalog(&SpeakerAnatomy::human(), &c)
+            .unwrap_err()
+            .kind,
+        ProfileErrorKind::NoCompletion
+    );
+}
+#[test]
+fn automatic_lengths_respect_large_fixed_stress_offsets_without_a_cap() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    d.stress = Some(StressRule::Fixed {
+        edge: WordEdge::Start,
+        offset: 16,
+        allow_secondary: false,
+    });
+    let m = build(d, &c);
+    let out = names(&m, 5, SyllableCount::Automatic).unwrap();
+    assert!(out.iter().all(|w| w.syllables().len() >= 17));
+    assert!(out.iter().any(|w| w.syllables().len() > 17));
+    checked(&m, &out);
+}
+#[test]
+fn zero_point_override_is_subtracted_from_the_geometric_rest() {
+    let c = SoundCatalog::builtin();
+    let mut d = description(&c, &[("a", "a")]);
+    d.lengths.allowed = Some(
+        LengthDomain::Range {
+            min: 1,
+            max: Some(4),
+        }
+        .into(),
+    );
+    d.lengths.weights.insert(2, weight(0.0));
+    let m = build(d, &c);
+    // Remaining masses are 1/2, 1/8, 1/16. A complement-uniform 0.4
+    // must not enter the tail with total conditional mass 3/11.
+    let out = m
+        .sample_names_with_rng(
+            1,
+            SyllableCount::Automatic,
+            &mut Constant(0x9999_9999_9999_9999),
+            SamplingOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(out[0].spell().unwrap(), "a");
+    let e = names(&m, 4, SyllableCount::Automatic).unwrap_err();
+    assert_eq!(
+        spellings(&e.partial),
+        ["a", "aaa", "aaaa"].map(str::to_owned).into()
+    );
+}
+#[test]
+fn comparable_extreme_length_weights_do_not_overflow_or_underflow_their_sum() {
+    let c = SoundCatalog::builtin();
+    for magnitude in [1e308, 1e-300] {
+        let mut d = description(&c, &[("a", "a")]);
+        d.lengths = finite_lengths(&[(1, magnitude), (3, magnitude)]);
+        let out = names(&build(d, &c), 2, SyllableCount::Automatic).unwrap();
+        assert_eq!(spellings(&out), ["a", "aaa"].map(str::to_owned).into());
+    }
+}
+#[test]
+fn automatic_length_support_can_be_periodic_and_m4_dependent() {
+    let builtin = SoundCatalog::builtin();
+    let mut features = builtin.find_ipa("i").unwrap().features().clone();
+    if let SoundFeatures::Vowel(f) = &mut features {
+        f.voicing = Voicing::Voiceless;
+    }
+    let unvoiced = SoundDefinition::new(
+        SoundId::from_static("length_unvoiced_i"),
+        "i̥".into(),
+        features,
+    )
+    .unwrap();
+    let mut sounds: Vec<_> = builtin.iter().cloned().collect();
+    sounds.push(unvoiced.clone());
+    let c = SoundCatalog::new(sounds).unwrap();
+    let mut d = description(&c, &[("a", "a"), ("i", "i")]);
+    d.phonology
+        .phonemes
+        .get_mut(&p("i"))
+        .unwrap()
+        .additional_realizations = Some(vec![Realization::sound(unvoiced.id().clone())]);
+    d.phonotactics.boundaries = Some(
+        ["a", "i"]
+            .map(|s| BoundaryRule {
+                left: one(s),
+                right: one(s),
+                scope: BoundaryScope::SyllableEdge,
+            })
+            .into(),
+    );
+    d.tone = ToneDraft {
+        presence: Some(Presence::Required),
+        inventory: Some(vec![Tone::level(PitchLevel::High)]),
+    };
+    d.realizations = Some(
+        [Anchor::WordInitial, Anchor::WordFinal]
+            .map(|anchor| RealizationRule {
+                target: one("i"),
+                role: None,
+                previous: Neighbor::Any,
+                next: Neighbor::Any,
+                domain: ContextDomain::Word,
+                anchor,
+                outputs: vec![Realization::sound(unvoiced.id().clone())],
+            })
+            .into(),
+    );
+    let m = build(d, &c);
+    let out = names(&m, 6, SyllableCount::Automatic).unwrap();
+    checked(&m, &out);
+    assert!(out.iter().all(|w| w.syllables().len() % 2 == 1));
+    assert!(out.iter().any(|w| w.syllables().len() >= 7));
+    for w in out {
+        let expected: String = (0..w.syllables().len())
+            .map(|n| if n % 2 == 0 { 'a' } else { 'i' })
+            .collect();
+        assert_eq!(w.spell().unwrap(), expected);
+    }
+}
